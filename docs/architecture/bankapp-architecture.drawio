@@ -1,0 +1,301 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="devsecops" name="BankApp Architecture">
+    <mxGraphModel dx="1839" dy="1125" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1900" pageHeight="1600" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- ===== Outside AWS (top): request entry ===== -->
+        <mxCell id="inet" parent="1" vertex="1" value="Users / Internet" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#232F3E;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.internet_alt2;">
+          <mxGeometry x="776" y="50" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="r53" parent="1" vertex="1" value="Route 53&lt;br&gt;yoriyori.buzz hosted zone" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#8C4FFF;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.route_53;">
+          <mxGeometry x="560" y="50" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="acm" parent="1" vertex="1" value="ACM (TLS certificate)&lt;br&gt;*.yoriyori.buzz" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#DD344C;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.certificate_manager_3;">
+          <mxGeometry x="1000" y="50" width="48" height="48" as="geometry" />
+        </mxCell>
+
+        <!-- ===== Outside AWS (left): people and SaaS ===== -->
+        <mxCell id="github" parent="1" vertex="1" value="GitHub (private repo)&lt;br&gt;PRs into protected main" style="shape=image;aspect=fixed;image=https://cdn.jsdelivr.net/gh/devicons/devicon/icons/github/github-original.svg;html=1;fontSize=11;labelBackgroundColor=none;verticalLabelPosition=bottom;verticalAlign=top;">
+          <mxGeometry x="120" y="330" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="devs" parent="1" vertex="1" value="Developer (you)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#232F3E;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.users;">
+          <mxGeometry x="120" y="500" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="slack" parent="1" vertex="1" value="Slack" style="shape=image;aspect=fixed;image=https://cdn.jsdelivr.net/gh/devicons/devicon/icons/slack/slack-original.svg;html=1;fontSize=11;labelBackgroundColor=none;verticalLabelPosition=bottom;verticalAlign=top;">
+          <mxGeometry x="120" y="760" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="newrelic" parent="1" vertex="1" value="New Relic&lt;br&gt;APM, host metrics, logs" style="shape=image;aspect=fixed;image=https://cdn.jsdelivr.net/gh/devicons/devicon/icons/newrelic/newrelic-original.svg;html=1;fontSize=11;labelBackgroundColor=none;verticalLabelPosition=bottom;verticalAlign=top;">
+          <mxGeometry x="120" y="980" width="48" height="48" as="geometry" />
+        </mxCell>
+
+        <!-- ===== Outside AWS (right): public repositories ===== -->
+        <mxCell id="dhub" parent="1" vertex="1" value="Docker Hub / Maven Central&lt;br&gt;(public; reached only via the Nexus proxy)" style="shape=image;aspect=fixed;image=https://cdn.jsdelivr.net/gh/devicons/devicon/icons/docker/docker-original.svg;html=1;fontSize=11;labelBackgroundColor=none;verticalLabelPosition=bottom;verticalAlign=top;">
+          <mxGeometry x="1700" y="560" width="48" height="48" as="geometry" />
+        </mxCell>
+
+        <!-- ===== Region and VPC ===== -->
+        <mxCell id="region" parent="1" vertex="1" value="AWS Region eu-north-1 (Stockholm)" style="html=1;whiteSpace=wrap;fontSize=12;container=1;pointerEvents=0;collapsible=0;recursiveResize=0;shape=mxgraph.aws4.group;verticalAlign=top;align=left;spacingLeft=30;outlineConnect=0;grIcon=mxgraph.aws4.group_region;strokeColor=#00A4A6;fillColor=#F4F9EC;fontColor=#147EBA;dashed=1;">
+          <mxGeometry x="260" y="170" width="1360" height="1190" as="geometry" />
+        </mxCell>
+        <mxCell id="vpc" parent="region" vertex="1" value="VPC  172.16.0.0/16" style="html=1;whiteSpace=wrap;fontSize=12;container=1;pointerEvents=0;collapsible=0;recursiveResize=0;shape=mxgraph.aws4.group;verticalAlign=top;align=left;spacingLeft=30;outlineConnect=0;grIcon=mxgraph.aws4.group_vpc2;strokeColor=#8C4FFF;fillColor=#FFFFFF;fontColor=#8C4FFF;dashed=0;">
+          <mxGeometry x="30" y="40" width="1020" height="1120" as="geometry" />
+        </mxCell>
+        <mxCell id="igw" parent="vpc" vertex="1" value="Internet Gateway" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#8C4FFF;strokeColor=#ffffff;dashed=0;verticalLabelPosition=middle;labelPosition=right;align=left;spacingLeft=4;verticalAlign=middle;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.internet_gateway;">
+          <mxGeometry x="486" y="-24" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="azA" parent="vpc" vertex="1" value="Availability Zone eu-north-1a" style="fillColor=none;strokeColor=#147EBA;dashed=1;verticalAlign=top;fontColor=#147EBA;whiteSpace=wrap;html=1;fontSize=12;container=1;collapsible=0;">
+          <mxGeometry x="20" y="80" width="480" height="1020" as="geometry" />
+        </mxCell>
+        <mxCell id="azB" parent="vpc" vertex="1" value="Availability Zone eu-north-1b" style="fillColor=none;strokeColor=#147EBA;dashed=1;verticalAlign=top;fontColor=#147EBA;whiteSpace=wrap;html=1;fontSize=12;container=1;collapsible=0;">
+          <mxGeometry x="520" y="80" width="480" height="1020" as="geometry" />
+        </mxCell>
+
+        <!-- Subnets (correct public / private subnet icons) -->
+        <mxCell id="pub1" parent="azA" vertex="1" value="Public subnet 1  ·  172.16.1.0/24" style="html=1;whiteSpace=wrap;fontSize=12;container=1;pointerEvents=0;collapsible=0;recursiveResize=0;shape=mxgraph.aws4.group;verticalAlign=top;align=left;spacingLeft=30;outlineConnect=0;grIcon=mxgraph.aws4.group_public_subnet;strokeColor=#7AA116;fillColor=#F2F6E8;fontColor=#248814;dashed=0;">
+          <mxGeometry x="20" y="40" width="440" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="pub2" parent="azB" vertex="1" value="Public subnet 2  ·  172.16.2.0/24" style="html=1;whiteSpace=wrap;fontSize=12;container=1;pointerEvents=0;collapsible=0;recursiveResize=0;shape=mxgraph.aws4.group;verticalAlign=top;align=left;spacingLeft=30;outlineConnect=0;grIcon=mxgraph.aws4.group_public_subnet;strokeColor=#7AA116;fillColor=#F2F6E8;fontColor=#248814;dashed=0;">
+          <mxGeometry x="20" y="40" width="440" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="prv1" parent="azA" vertex="1" value="Private subnet 1  ·  172.16.3.0/24" style="html=1;whiteSpace=wrap;fontSize=12;container=1;pointerEvents=0;collapsible=0;recursiveResize=0;shape=mxgraph.aws4.group;verticalAlign=top;align=left;spacingLeft=30;outlineConnect=0;grIcon=mxgraph.aws4.group_private_subnet;strokeColor=#00A4A6;fillColor=#E6F6F7;fontColor=#147EBA;dashed=0;">
+          <mxGeometry x="20" y="220" width="440" height="780" as="geometry" />
+        </mxCell>
+        <mxCell id="prv2" parent="azB" vertex="1" value="Private subnet 2  ·  172.16.4.0/24" style="html=1;whiteSpace=wrap;fontSize=12;container=1;pointerEvents=0;collapsible=0;recursiveResize=0;shape=mxgraph.aws4.group;verticalAlign=top;align=left;spacingLeft=30;outlineConnect=0;grIcon=mxgraph.aws4.group_private_subnet;strokeColor=#00A4A6;fillColor=#E6F6F7;fontColor=#147EBA;dashed=0;">
+          <mxGeometry x="20" y="220" width="440" height="780" as="geometry" />
+        </mxCell>
+
+        <!-- Public subnet contents -->
+        <mxCell id="natA" parent="pub1" vertex="1" value="NAT Gateway A" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#8C4FFF;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.nat_gateway;">
+          <mxGeometry x="60" y="50" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="bastion" parent="pub1" vertex="1" value="Bastion host (EC2)&lt;br&gt;SSH from your IP only" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.instance2;">
+          <mxGeometry x="260" y="50" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="natB" parent="pub2" vertex="1" value="NAT Gateway B" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#8C4FFF;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.nat_gateway;">
+          <mxGeometry x="330" y="50" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="alb" parent="vpc" vertex="1" value="Application Load Balancer&lt;br&gt;in both public subnets · HTTPS&lt;br&gt;routes by host name" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#8C4FFF;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.application_load_balancer;labelBackgroundColor=#ffffff;">
+          <mxGeometry x="486" y="170" width="48" height="48" as="geometry" />
+        </mxCell>
+
+        <!-- Private subnet 1: CI/CD toolchain -->
+        <mxCell id="tools1" parent="prv1" vertex="1" value="CI/CD toolchain (private)" style="rounded=1;arcSize=4;dashed=1;dashPattern=8 4;strokeColor=#E02020;strokeWidth=2;fillColor=none;html=1;verticalAlign=top;align=left;spacingLeft=8;fontSize=11;fontStyle=2;fontColor=#B01010;container=1;collapsible=0;">
+          <mxGeometry x="15" y="40" width="410" height="210" as="geometry" />
+        </mxCell>
+        <mxCell id="jenkins" parent="tools1" vertex="1" value="Jenkins (JCasC)" style="shape=image;aspect=fixed;image=https://cdn.jsdelivr.net/gh/devicons/devicon/icons/jenkins/jenkins-original.svg;html=1;fontSize=11;labelBackgroundColor=none;verticalLabelPosition=bottom;verticalAlign=top;">
+          <mxGeometry x="60" y="35" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="sonar" parent="tools1" vertex="1" value="SonarQube&lt;br&gt;(quality gate)" style="shape=image;aspect=fixed;image=https://cdn.jsdelivr.net/gh/devicons/devicon/icons/sonarqube/sonarqube-original.svg;html=1;fontSize=11;labelBackgroundColor=none;verticalLabelPosition=bottom;verticalAlign=top;">
+          <mxGeometry x="310" y="35" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="pipetools" parent="tools1" vertex="1" value="Tools Jenkins runs (not servers)" style="rounded=1;arcSize=6;dashed=1;strokeColor=#879196;fillColor=#FFFFFF;html=1;verticalAlign=top;align=left;spacingLeft=6;fontSize=10;fontColor=#545B64;container=1;collapsible=0;">
+          <mxGeometry x="15" y="115" width="270" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="maven" parent="pipetools" vertex="1" value="Maven + JaCoCo" style="shape=image;aspect=fixed;image=https://cdn.jsdelivr.net/gh/devicons/devicon/icons/maven/maven-original.svg;html=1;fontSize=9;labelBackgroundColor=none;verticalLabelPosition=bottom;verticalAlign=top;">
+          <mxGeometry x="25" y="22" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="owasp" parent="pipetools" vertex="1" value="OWASP Dep-Check" style="shape=image;aspect=fixed;image=https://cdn.simpleicons.org/owasp;html=1;fontSize=9;labelBackgroundColor=none;verticalLabelPosition=bottom;verticalAlign=top;">
+          <mxGeometry x="115" y="22" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="trivy" parent="pipetools" vertex="1" value="Trivy" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1904DA;fontColor=#FFFFFF;strokeColor=none;fontSize=10;fontStyle=1;">
+          <mxGeometry x="195" y="22" width="55" height="32" as="geometry" />
+        </mxCell>
+
+        <!-- Private subnet 2: artifacts and deployment -->
+        <mxCell id="tools2" parent="prv2" vertex="1" value="Artifacts &amp; config management (private)" style="rounded=1;arcSize=4;dashed=1;dashPattern=8 4;strokeColor=#E02020;strokeWidth=2;fillColor=none;html=1;verticalAlign=top;align=left;spacingLeft=8;fontSize=11;fontStyle=2;fontColor=#B01010;container=1;collapsible=0;">
+          <mxGeometry x="15" y="40" width="410" height="210" as="geometry" />
+        </mxCell>
+        <mxCell id="nexus" parent="tools2" vertex="1" value="Nexus&lt;br&gt;Maven repo + Docker registry&lt;br&gt;allow-once writes" style="shape=image;aspect=fixed;image=https://cdn.simpleicons.org/sonatype;html=1;fontSize=11;labelBackgroundColor=none;verticalLabelPosition=bottom;verticalAlign=top;">
+          <mxGeometry x="80" y="35" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="ansible" parent="tools2" vertex="1" value="Ansible control node" style="shape=image;aspect=fixed;image=https://cdn.jsdelivr.net/gh/devicons/devicon/icons/ansible/ansible-original.svg;html=1;fontSize=11;labelBackgroundColor=none;verticalLabelPosition=bottom;verticalAlign=top;">
+          <mxGeometry x="290" y="35" width="48" height="48" as="geometry" />
+        </mxCell>
+
+        <!-- App tier: staging and production are separate -->
+        <mxCell id="stageAsg" parent="vpc" vertex="1" value="STAGING Auto Scaling group · min 1 · staging IAM role" style="html=1;whiteSpace=wrap;fontSize=12;container=1;pointerEvents=0;collapsible=0;recursiveResize=0;shape=mxgraph.aws4.group;verticalAlign=top;align=left;spacingLeft=30;outlineConnect=0;grIcon=mxgraph.aws4.group_auto_scaling_group;strokeColor=#ED7100;fillColor=none;fontColor=#ED7100;dashed=1;">
+          <mxGeometry x="55" y="590" width="410" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="dockStage" parent="stageAsg" vertex="1" value="Staging Docker host&lt;br&gt;app :8080 · health :9090" style="shape=image;aspect=fixed;image=https://cdn.jsdelivr.net/gh/devicons/devicon/icons/docker/docker-original.svg;html=1;fontSize=11;labelBackgroundColor=none;verticalLabelPosition=bottom;verticalAlign=top;">
+          <mxGeometry x="180" y="35" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="asg" parent="vpc" vertex="1" value="PRODUCTION Auto Scaling group · min 2, one per AZ · prod IAM role · new hosts start last-good on boot" style="html=1;whiteSpace=wrap;fontSize=12;container=1;pointerEvents=0;collapsible=0;recursiveResize=0;shape=mxgraph.aws4.group;verticalAlign=top;align=left;spacingLeft=30;outlineConnect=0;grIcon=mxgraph.aws4.group_auto_scaling_group;strokeColor=#ED7100;fillColor=none;fontColor=#ED7100;dashed=1;">
+          <mxGeometry x="55" y="745" width="910" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="dockA" parent="asg" vertex="1" value="Prod Docker host (AZ a)" style="shape=image;aspect=fixed;image=https://cdn.jsdelivr.net/gh/devicons/devicon/icons/docker/docker-original.svg;html=1;fontSize=11;labelBackgroundColor=none;verticalLabelPosition=bottom;verticalAlign=top;">
+          <mxGeometry x="180" y="35" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="dockB" parent="asg" vertex="1" value="Prod Docker host (AZ b)" style="shape=image;aspect=fixed;image=https://cdn.jsdelivr.net/gh/devicons/devicon/icons/docker/docker-original.svg;html=1;fontSize=11;labelBackgroundColor=none;verticalLabelPosition=bottom;verticalAlign=top;">
+          <mxGeometry x="680" y="35" width="48" height="48" as="geometry" />
+        </mxCell>
+
+        <!-- Data tier -->
+        <mxCell id="db1" parent="prv1" vertex="1" value="Data" style="rounded=1;arcSize=4;dashed=1;dashPattern=8 4;strokeColor=#E02020;strokeWidth=2;fillColor=none;html=1;verticalAlign=top;align=left;spacingLeft=8;fontSize=11;fontStyle=2;fontColor=#B01010;container=1;collapsible=0;">
+          <mxGeometry x="15" y="620" width="410" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="rdsStage" parent="db1" vertex="1" value="RDS MySQL: STAGING&lt;br&gt;single-AZ" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#C925D1;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.rds;">
+          <mxGeometry x="60" y="35" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="rdsA" parent="db1" vertex="1" value="RDS MySQL: PROD primary&lt;br&gt;(the endpoint apps use)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#C925D1;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.rds;">
+          <mxGeometry x="290" y="35" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="db2" parent="prv2" vertex="1" value="Data" style="rounded=1;arcSize=4;dashed=1;dashPattern=8 4;strokeColor=#E02020;strokeWidth=2;fillColor=none;html=1;verticalAlign=top;align=left;spacingLeft=8;fontSize=11;fontStyle=2;fontColor=#B01010;container=1;collapsible=0;">
+          <mxGeometry x="15" y="620" width="410" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="lambda" parent="db2" vertex="1" value="Lambda: create DB users&lt;br&gt;bankapp_app · bankapp_migrate" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda;">
+          <mxGeometry x="60" y="35" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="rdsB" parent="db2" vertex="1" value="RDS MySQL: PROD standby&lt;br&gt;(failover only, no traffic)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#C925D1;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.rds;">
+          <mxGeometry x="290" y="35" width="48" height="48" as="geometry" />
+        </mxCell>
+
+        <!-- ===== Regional services (outside the VPC) ===== -->
+        <mxCell id="regional" parent="region" vertex="1" value="Regional services (outside the VPC)" style="rounded=1;arcSize=3;dashed=1;strokeColor=#879196;fillColor=#FFFFFF;html=1;verticalAlign=top;align=center;fontSize=12;fontColor=#545B64;container=1;collapsible=0;">
+          <mxGeometry x="1070" y="40" width="270" height="1120" as="geometry" />
+        </mxCell>
+        <mxCell id="secrets" parent="regional" vertex="1" value="Secrets Manager&lt;br&gt;DB logins per environment,&lt;br&gt;Nexus logins, New Relic key" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#DD344C;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.secrets_manager;">
+          <mxGeometry x="111" y="60" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="ssm" parent="regional" vertex="1" value="SSM Parameter Store&lt;br&gt;last-good release per env" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#E7157B;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.systems_manager;">
+          <mxGeometry x="111" y="250" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="iam" parent="regional" vertex="1" value="IAM roles&lt;br&gt;one per server type and env;&lt;br&gt;no AWS keys on servers" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#DD344C;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.identity_and_access_management;">
+          <mxGeometry x="111" y="440" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="s3" parent="regional" vertex="1" value="Amazon S3: Terraform state&lt;br&gt;versioned, encrypted, locked&lt;br&gt;(used from your laptop)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#7AA116;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.s3;">
+          <mxGeometry x="111" y="630" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="cw" parent="regional" vertex="1" value="CloudWatch + SNS&lt;br&gt;RDS alarms by email" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#E7157B;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.cloudwatch_2;">
+          <mxGeometry x="111" y="820" width="48" height="48" as="geometry" />
+        </mxCell>
+
+        <!-- ===== Legends ===== -->
+        <mxCell id="legend" parent="1" vertex="1" value="&lt;b&gt;Routing&lt;/b&gt;&lt;br&gt;Public RT: 0.0.0.0/0 → Internet Gateway&lt;br&gt;Private RT A: 0.0.0.0/0 → NAT Gateway A&lt;br&gt;Private RT B: 0.0.0.0/0 → NAT Gateway B&lt;br&gt;&lt;br&gt;&lt;b&gt;Access&lt;/b&gt;&lt;br&gt;Public traffic only via the ALB (HTTPS)&lt;br&gt;SSH to private hosts only via the bastion&lt;br&gt;Each security group allows only the tier in front of it&lt;br&gt;Staging IAM role cannot read prod secrets" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fillColor=#FAFAFA;strokeColor=#AAB7B8;fontSize=10;">
+          <mxGeometry x="20" y="1390" width="560" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="flow" parent="1" vertex="1" value="&lt;b&gt;Release flow (numbers on the arrows)&lt;/b&gt;&lt;br&gt;① Push a branch, open a PR into main&lt;br&gt;② GitHub webhook reaches Jenkins through the ALB&lt;br&gt;③ Build, tests + coverage, SonarQube quality gate, OWASP Dependency-Check, Trivy&lt;br&gt;④ Push JAR + image to Nexus; release ID and digest saved in release.json&lt;br&gt;⑤ Jenkins asks Ansible to deploy&lt;br&gt;⑥ Staging: deploy by digest → health check → smoke test → save last-good&lt;br&gt;⑦ Manual approval&lt;br&gt;⑧ Prod: same digest, one host at a time → health check → save last-good&lt;br&gt;Any failed check: roll back to last-good and fail the build" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fillColor=#FAFAFA;strokeColor=#AAB7B8;fontSize=10;">
+          <mxGeometry x="600" y="1390" width="1020" height="170" as="geometry" />
+        </mxCell>
+
+        <!-- ===== Edges: user request path ===== -->
+        <mxCell id="e1" parent="1" edge="1" source="inet" target="r53" value="DNS lookup" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" parent="1" edge="1" source="acm" target="alb" value="TLS certificate attached" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#DD344C;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;exitX=0.5;exitY=1;entryX=1;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" parent="1" edge="1" source="inet" target="igw" value="HTTPS :443" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" parent="1" edge="1" source="igw" target="alb" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" parent="1" edge="1" source="alb" target="asg" value="prod.* → :8080" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5s" parent="1" edge="1" source="alb" target="stageAsg" value="stage.* → :8080" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.25;exitY=1;entryX=0.75;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5t" parent="1" edge="1" source="alb" target="tools1" value="jenkins.* / sonarqube.*" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5n" parent="1" edge="1" source="alb" target="tools2" value="nexus.*" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;exitX=1;exitY=0.75;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Outbound internet -->
+        <mxCell id="e6" parent="1" edge="1" source="natA" target="igw" value="outbound" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;exitX=0.5;exitY=0;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" parent="1" edge="1" source="natB" target="igw" value="outbound" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;exitX=0.5;exitY=0;entryX=1;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" parent="1" edge="1" source="tools1" target="natA" value="egress" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;exitX=0.15;exitY=0;entryX=0.5;entryY=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" parent="1" edge="1" source="tools2" target="natB" value="egress" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;exitX=0.85;exitY=0;entryX=0.5;entryY=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Admin access -->
+        <mxCell id="e10" parent="1" edge="1" source="devs" target="bastion" value="SSH :22" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#ED7100;fontSize=10;labelBackgroundColor=#ffffff;exitX=1;exitY=0.25;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" parent="1" edge="1" source="bastion" target="tools1" value="SSH (admin)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#ED7100;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;exitX=0.5;exitY=1;entryX=0.75;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Release flow -->
+        <mxCell id="e12" parent="1" edge="1" source="devs" target="github" value="① git push / PR" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.5;entryY=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e13" parent="1" edge="1" source="github" target="alb" value="② webhook (HTTPS, via ALB)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.25;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e14" parent="1" edge="1" source="jenkins" target="sonar" value="③ analysis + quality gate" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e17" parent="1" edge="1" source="tools1" target="nexus" value="④ push JAR + image" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;exitX=1;exitY=0.35;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e18" parent="1" edge="1" source="tools1" target="ansible" value="⑤ run deploy" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;exitX=1;exitY=0.85;entryX=0.5;entryY=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e20s" parent="1" edge="1" source="ansible" target="stageAsg" value="⑥ deploy to staging by digest" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=1;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e20" parent="1" edge="1" source="ansible" target="asg" value="⑧ deploy to prod after ⑦ approval" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;exitX=1;exitY=0.75;entryX=0.95;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e19" parent="1" edge="1" source="nexus" target="dockB" value="hosts pull image by digest" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e19p" parent="1" edge="1" source="nexus" target="dhub" value="proxy (via NAT)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- App to database -->
+        <mxCell id="e21s" parent="1" edge="1" source="dockStage" target="rdsStage" value="3306" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e21" parent="1" edge="1" source="dockA" target="rdsA" value="3306" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e22" parent="1" edge="1" source="dockB" target="rdsA" value="3306 (primary endpoint)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=1;entryY=0.25;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e23" parent="1" edge="1" source="rdsA" target="rdsB" value="Multi-AZ sync replication" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;startArrow=block;startFill=1;exitX=1;exitY=0.75;entryX=0;entryY=0.75;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e23l" parent="1" edge="1" source="lambda" target="rdsA" value="create users" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#ED7100;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;exitX=0.5;exitY=0;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e23m" parent="1" edge="1" source="lambda" target="rdsStage" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#ED7100;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;exitX=0.5;exitY=1;entryX=0.5;entryY=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Secrets, rollback record, monitoring -->
+        <mxCell id="e24" parent="1" edge="1" source="secrets" target="asg" value="prod hosts read prod secrets only" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#DD344C;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;exitX=0;exitY=0.75;entryX=1;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e24s" parent="1" edge="1" source="secrets" target="stageAsg" value="staging hosts read staging secrets only" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#DD344C;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;exitX=0;exitY=0.5;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e25" parent="1" edge="1" source="ssm" target="tools1" value="Jenkins reads / writes last-good" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;startArrow=block;startFill=1;strokeColor=#E7157B;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;exitX=0;exitY=0.5;entryX=1;entryY=0.1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e27" parent="1" edge="1" source="asg" target="newrelic" value="metrics / APM / logs" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=1;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e28" parent="1" edge="1" source="newrelic" target="slack" value="alerts" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.5;entryY=1;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e29" parent="1" edge="1" source="tools1" target="slack" value="build notifications" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#545B64;fontSize=10;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=1;entryY=0.5;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
