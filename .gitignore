@@ -1,0 +1,53 @@
+# --- Secrets: never commit ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+id_rsa*
+id_ed25519*
+.aws/
+credentials
+*secret*.json
+
+# --- Terraform ---
+# State holds secrets in plain text (e.g. RDS passwords). It lives in the S3 backend.
+*.tfstate
+*.tfstate.*
+.terraform/
+crash.log
+crash.*.log
+*.tfplan
+tfplan
+# Variable files often hold real values; commit a *.tfvars.example instead
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+# Note: .terraform.lock.hcl IS committed (pins provider versions)
+
+# --- Ansible ---
+*.retry
+.vault_pass*
+
+# --- Java / Maven ---
+target/
+*.class
+*.log
+dependency-check-report.*
+
+# --- IDEs / OS ---
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Claude Code local settings ---
+.claude/settings.local.json
