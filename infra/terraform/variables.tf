@@ -61,3 +61,11 @@ variable "private_subnet_cidrs" {
     error_message = "Give exactly one private subnet CIDR per AZ."
   }
 }
+
+# --- BANKAPPGA-8: NAT gateways ------------------------------------------------
+
+variable "single_nat_gateway" {
+  description = "true = one NAT gateway shared by all private subnets (cheaper); false = one per AZ (survives an AZ failure)"
+  type        = bool
+  default     = false # one NAT per AZ, as in the architecture diagram
+}

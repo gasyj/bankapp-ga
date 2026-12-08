@@ -26,3 +26,8 @@ output "internet_gateway_id" {
   description = "ID of the internet gateway (target of the public route table)"
   value       = aws_internet_gateway.main.id
 }
+
+output "nat_public_ips" {
+  description = "Public IP(s) the private subnets use to reach the internet, by AZ letter"
+  value       = { for k, eip in aws_eip.nat : k => eip.public_ip }
+}
