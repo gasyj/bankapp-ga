@@ -69,3 +69,16 @@ variable "single_nat_gateway" {
   type        = bool
   default     = false # one NAT per AZ, as in the architecture diagram
 }
+
+# --- BANKAPPGA-9: security groups ---------------------------------------------
+
+variable "admin_cidr" {
+  description = "Your public IP as /32: the only address allowed to SSH to the bastion. Set it in terraform.tfvars (git-ignored)."
+  type        = string
+  # no default on purpose: Terraform refuses to plan until you set it
+
+  validation {
+    condition     = can(cidrhost(var.admin_cidr, 0)) && var.admin_cidr != "0.0.0.0/0"
+    error_message = "admin_cidr must be a valid CIDR such as 203.0.113.10/32, and never 0.0.0.0/0."
+  }
+}

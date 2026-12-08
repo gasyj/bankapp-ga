@@ -31,3 +31,8 @@ output "nat_public_ips" {
   description = "Public IP(s) the private subnets use to reach the internet, by AZ letter"
   value       = { for k, eip in aws_eip.nat : k => eip.public_ip }
 }
+
+output "security_group_ids" {
+  description = "Security group IDs by role (alb, jenkins, app-prod, db-prod, ...)"
+  value       = { for k, sg in aws_security_group.main : k => sg.id }
+}
