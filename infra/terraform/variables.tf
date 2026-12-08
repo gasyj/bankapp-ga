@@ -82,3 +82,11 @@ variable "admin_cidr" {
     error_message = "admin_cidr must be a valid CIDR such as 203.0.113.10/32, and never 0.0.0.0/0."
   }
 }
+
+# --- BANKAPPGA-10: key pair ---------------------------------------------------
+
+variable "public_key_path" {
+  description = "Path to the PUBLIC half of the SSH key made with ssh-keygen. The private key never leaves your machine."
+  type        = string
+  default     = "~/.ssh/bankapp.pub"
+}

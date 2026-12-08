@@ -36,3 +36,13 @@ output "security_group_ids" {
   description = "Security group IDs by role (alb, jenkins, app-prod, db-prod, ...)"
   value       = { for k, sg in aws_security_group.main : k => sg.id }
 }
+
+output "key_pair_name" {
+  description = "EC2 key pair name to use when launching instances"
+  value       = aws_key_pair.main.key_name
+}
+
+output "key_pair_fingerprint" {
+  description = "Fingerprint AWS computed for the uploaded public key"
+  value       = aws_key_pair.main.fingerprint
+}
