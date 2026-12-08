@@ -11,3 +11,13 @@ output "vpc_cidr" {
   description = "IP range of the BankApp VPC"
   value       = aws_vpc.main.cidr_block
 }
+
+output "public_subnet_ids" {
+  description = "Public subnet IDs by AZ letter (for the ALB and NAT gateways)"
+  value       = { for k, s in aws_subnet.public : k => s.id }
+}
+
+output "private_subnet_ids" {
+  description = "Private subnet IDs by AZ letter (for servers and databases)"
+  value       = { for k, s in aws_subnet.private : k => s.id }
+}

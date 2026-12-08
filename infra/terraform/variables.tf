@@ -31,3 +31,33 @@ variable "vpc_cidr" {
     error_message = "vpc_cidr must be a valid IPv4 CIDR block, e.g. 172.16.0.0/16."
   }
 }
+
+# --- BANKAPPGA-5: subnets ----------------------------------------------------
+
+variable "azs" {
+  description = "Availability Zones to spread subnets across (2 = survives one AZ failure)"
+  type        = list(string)
+  default     = ["eu-north-1a", "eu-north-1b"]
+}
+
+variable "public_subnet_cidrs" {
+  description = "One public subnet range per AZ, same order as var.azs"
+  type        = list(string)
+  default     = ["172.16.1.0/24", "172.16.2.0/24"]
+
+  validation {
+    condition     = length(var.public_subnet_cidrs) == length(var.azs)
+    error_message = "Give exactly one public subnet CIDR per AZ."
+  }
+}
+
+variable "private_subnet_cidrs" {
+  description = "One private subnet range per AZ, same order as var.azs"
+  type        = list(string)
+  default     = ["172.16.3.0/24", "172.16.4.0/24"]
+
+  validation {
+    condition     = length(var.private_subnet_cidrs) == length(var.azs)
+    error_message = "Give exactly one private subnet CIDR per AZ."
+  }
+}
