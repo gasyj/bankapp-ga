@@ -46,3 +46,13 @@ output "key_pair_fingerprint" {
   description = "Fingerprint AWS computed for the uploaded public key"
   value       = aws_key_pair.main.fingerprint
 }
+
+output "bastion_public_ip" {
+  description = "Public IP of the bastion (changes on every rebuild)"
+  value       = aws_instance.bastion.public_ip
+}
+
+output "bastion_ssh_command" {
+  description = "Command to SSH to the bastion"
+  value       = "ssh -i ~/.ssh/bankapp ec2-user@${aws_instance.bastion.public_ip}"
+}

@@ -90,3 +90,11 @@ variable "public_key_path" {
   type        = string
   default     = "~/.ssh/bankapp.pub"
 }
+
+# --- BANKAPPGA-11: bastion host -----------------------------------------------
+
+variable "bastion_instance_type" {
+  description = "Bastion size: it only forwards SSH, so the smallest free-tier type is enough"
+  type        = string
+  default     = "t3.micro"
+}
