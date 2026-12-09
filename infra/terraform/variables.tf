@@ -98,3 +98,28 @@ variable "bastion_instance_type" {
   type        = string
   default     = "t3.micro"
 }
+
+# --- BANKAPPGA-12: Ansible server -------------------------------------------------
+
+variable "ansible_instance_type" {
+  description = "Ansible server size: it only runs playbooks, so a small free-tier type is enough"
+  type        = string
+  default     = "t3.micro"
+}
+
+# --- BANKAPPGA-16: Docker hosts ----------------------------------------------------
+
+variable "app_instance_type" {
+  description = "Docker host size (free tier)"
+  type        = string
+  default     = "t3.micro"
+}
+
+variable "app_host_count" {
+  description = "How many Docker hosts per environment. Prod has 2 so it survives losing one."
+  type        = map(number)
+  default = {
+    stage = 1
+    prod  = 2
+  }
+}

@@ -1,0 +1,18 @@
+# Dynamic inventory: asks AWS for the running Docker hosts every time,
+# so new hosts from the Auto Scaling group are found automatically.
+plugin: amazon.aws.aws_ec2
+regions:
+  - eu-north-1
+filters:
+  tag:Project: bankapp
+  tag:Role: app
+  instance-state-name: running
+# AWS values get an aws_ prefix (tags -> aws_tags), because "tags" is a reserved name in Ansible
+hostvars_prefix: aws_
+# Groups called env_stage and env_prod, made from the Env tag
+keyed_groups:
+  - key: aws_tags.Env
+    prefix: env
+# Connect using the private IP (the hosts have no public IP)
+hostnames:
+  - private-ip-address

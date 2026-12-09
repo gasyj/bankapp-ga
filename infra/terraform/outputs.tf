@@ -56,3 +56,23 @@ output "bastion_ssh_command" {
   description = "Command to SSH to the bastion"
   value       = "ssh -i ~/.ssh/bankapp ec2-user@${aws_instance.bastion.public_ip}"
 }
+
+output "ansible_private_ip" {
+  description = "Private IP of the Ansible server (no public IP)"
+  value       = aws_instance.ansible.private_ip
+}
+
+output "ansible_ssh_command" {
+  description = "SSH to the Ansible server through the bastion"
+  value       = "ssh -J ec2-user@${aws_instance.bastion.public_ip} ec2-user@${aws_instance.ansible.private_ip}"
+}
+
+output "ansible_public_key_parameter" {
+  description = "SSM parameter where the Ansible server saves its public key"
+  value       = aws_ssm_parameter.ansible_public_key.name
+}
+
+output "app_asg_names" {
+  description = "Auto Scaling group for each environment's Docker hosts"
+  value       = { for env, asg in aws_autoscaling_group.app : env => asg.name }
+}
