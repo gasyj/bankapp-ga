@@ -14,7 +14,9 @@ For every part: write in the README why it exists and one alternative I consider
 - [x] AWS Budget alarm (set in the console)
 - [x] Terraform S3 backend with locking (`infra/bootstrap`, native S3 lockfile)
 - [x] Terraform network: VPC, subnets, IGW, routes, NAT per AZ, security groups, key pair (plain files in `infra/terraform`, no modules yet)
-- [ ] Terraform: bastion, Jenkins
+- [x] Terraform: bastion with IMDSv2 and SSM (BANKAPPGA-11, PR #4)
+- [ ] Terraform: Ansible server (BANKAPPGA-12)
+- [ ] Terraform: Docker hosts, Jenkins, SonarQube
 - [ ] Jenkins configured with JCasC (no manual clicking after a rebuild)
 
 ## Wed: platform services
