@@ -98,3 +98,11 @@ variable "bastion_instance_type" {
   type        = string
   default     = "t3.micro"
 }
+
+# --- BANKAPPGA-12: Ansible server -------------------------------------------------
+
+variable "ansible_instance_type" {
+  description = "Ansible server size: it only runs playbooks, so a small free-tier type is enough"
+  type        = string
+  default     = "t3.micro"
+}
