@@ -10,10 +10,11 @@ For every part: write in the README why it exists and one alternative I consider
 - [ ] Get the BankApp source code into `app/` (rebuilt and understood, not blindly copied)
 
 ## Mon–Tue: foundations
-- [ ] Private GitHub repo: `app/`, `infra/`, one Jenkinsfile; branch protection on `main`
+- [x] Private GitHub repo `gasyj/bankapp-ga`; `protect-main` ruleset (not enforced on a free private repo: documented in README)
 - [x] AWS Budget alarm (set in the console)
-- [ ] Terraform S3 backend with locking
-- [ ] Terraform modules: network (VPC, subnets, routes), bastion, Jenkins
+- [x] Terraform S3 backend with locking (`infra/bootstrap`, native S3 lockfile)
+- [x] Terraform network: VPC, subnets, IGW, routes, NAT per AZ, security groups, key pair (plain files in `infra/terraform`, no modules yet)
+- [ ] Terraform: bastion, Jenkins
 - [ ] Jenkins configured with JCasC (no manual clicking after a rebuild)
 
 ## Wed: platform services
@@ -45,10 +46,13 @@ For every part: write in the README why it exists and one alternative I consider
 - [ ] Alert that fires on a failed health check
 
 ## Sun: prove and document
-- [ ] Architecture diagram matching what Terraform builds
-- [ ] README and runbook (rebuild, roll back, rotate secrets)
+- [ ] Architecture diagram matching what Terraform builds (draft merged in PR #1; recheck at the end)
+- [ ] README and runbook (rebuild, roll back, rotate secrets): infrastructure part written
 - [ ] Full destroy-and-rebuild to prove reproducibility
 
 ## Progress notes
 
 <!-- Claude adds dated notes here as tasks are completed. -->
+- **7 Dec 2026:** repo created and pushed; architecture diagram drafted (PR #1, BANKAPPGA-1).
+- **8 Dec 2026:** state bucket created and verified (PR #2, BANKAPPGA-3). Network built story by story (BANKAPPGA-4 to 10), one commit each; destroyed at end of day (68 resources).
+- **9 Dec 2026:** network rebuilt from code in 1m41s (68 resources), proving repeatability. PR #3 opened. README infrastructure section written. Admin IP had changed overnight: refreshed in `terraform.tfvars`.

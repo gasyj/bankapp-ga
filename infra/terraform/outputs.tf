@@ -1,0 +1,48 @@
+# -----------------------------------------------------------------------------
+# Values other parts of the stack needed after apply.
+# -----------------------------------------------------------------------------
+
+output "vpc_id" {
+  description = "ID of the BankApp VPC"
+  value       = aws_vpc.main.id
+}
+
+output "vpc_cidr" {
+  description = "IP range of the BankApp VPC"
+  value       = aws_vpc.main.cidr_block
+}
+
+output "public_subnet_ids" {
+  description = "Public subnet IDs by AZ letter (for the ALB and NAT gateways)"
+  value       = { for k, s in aws_subnet.public : k => s.id }
+}
+
+output "private_subnet_ids" {
+  description = "Private subnet IDs by AZ letter (for servers and databases)"
+  value       = { for k, s in aws_subnet.private : k => s.id }
+}
+
+output "internet_gateway_id" {
+  description = "ID of the internet gateway (target of the public route table)"
+  value       = aws_internet_gateway.main.id
+}
+
+output "nat_public_ips" {
+  description = "Public IP(s) the private subnets use to reach the internet, by AZ letter"
+  value       = { for k, eip in aws_eip.nat : k => eip.public_ip }
+}
+
+output "security_group_ids" {
+  description = "Security group IDs by role (alb, jenkins, app-prod, db-prod, ...)"
+  value       = { for k, sg in aws_security_group.main : k => sg.id }
+}
+
+output "key_pair_name" {
+  description = "EC2 key pair name to use when launching instances"
+  value       = aws_key_pair.main.key_name
+}
+
+output "key_pair_fingerprint" {
+  description = "Fingerprint AWS computed for the uploaded public key"
+  value       = aws_key_pair.main.fingerprint
+}
