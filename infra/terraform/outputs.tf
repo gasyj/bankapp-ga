@@ -71,3 +71,8 @@ output "ansible_public_key_parameter" {
   description = "SSM parameter where the Ansible server saves its public key"
   value       = aws_ssm_parameter.ansible_public_key.name
 }
+
+output "app_asg_names" {
+  description = "Auto Scaling group for each environment's Docker hosts"
+  value       = { for env, asg in aws_autoscaling_group.app : env => asg.name }
+}
