@@ -103,7 +103,10 @@ pipeline {
         stage('Trivy image scan') {
             steps {
                 sh '''
-                    mkdir -p reports
+                    # /tmp on Amazon Linux is a small RAM disk (1.9 GB) and Trivy's Java DB download
+                    # doesn't fit. Use a folder in the workspace (on the real disk) instead.
+                    export TMPDIR="$WORKSPACE/.trivy-tmp"
+                    mkdir -p "$TMPDIR" reports
                     # 1. Full report of everything found (never fails), saved for Jenkins
                     trivy image --no-progress --scanners vuln --format json --output reports/trivy-image.json bankapp:$GIT_SHORT
                     trivy convert --format table --output reports/trivy-image.txt reports/trivy-image.json
