@@ -1,0 +1,47 @@
+# Jenkins Configuration as Code (JCasC).
+# Jenkins reads this on every start, so a rebuilt server comes back set up the same way.
+jenkins:
+  systemMessage: "BankApp Jenkins - set up by code (JCasC). Changes made in the UI are lost on rebuild."
+  numExecutors: 2
+
+  # One admin user. The password comes from an environment variable that the
+  # setup script fills from Secrets Manager. It is never written in this file.
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "admin"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+
+  # You must log in to see or do anything
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+unclassified:
+  location:
+    url: "http://localhost:8080/"
+
+# A small test pipeline, so I can prove Jenkins runs pipelines and can use Java, Git and Docker
+jobs:
+  - script: |
+      pipelineJob('smoke-test') {
+        description('Checks Jenkins can run a pipeline and use Java, Git and Docker')
+        definition {
+          cps {
+            sandbox(true)
+            script('''
+              pipeline {
+                agent any
+                stages {
+                  stage('Tools') {
+                    steps {
+                      sh 'java -version && git --version && docker --version && docker ps'
+                    }
+                  }
+                }
+              }
+            '''.stripIndent())
+          }
+        }
+      }

@@ -123,3 +123,11 @@ variable "app_host_count" {
     prod  = 2
   }
 }
+
+# --- BANKAPPGA-19: Jenkins ---------------------------------------------------------
+
+variable "jenkins_instance_type" {
+  description = "Jenkins size: 2 vCPU and 4 GB memory, free-tier eligible"
+  type        = string
+  default     = "c7i-flex.large"
+}

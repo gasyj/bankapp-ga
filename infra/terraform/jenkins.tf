@@ -1,0 +1,128 @@
+# -----------------------------------------------------------------------------
+# BANKAPPGA-19: Jenkins server.
+# Private subnet, no public IP. Sets itself up on first boot with no clicking:
+# plugins from infra/jenkins/plugins.txt, settings from infra/jenkins/jenkins.yaml (JCasC),
+# and an admin password it makes itself and saves in Secrets Manager.
+# I reach the UI through an SSM tunnel for now; later through the load balancer.
+# -----------------------------------------------------------------------------
+
+# Empty secret. The server fills in the admin password on first boot,
+# so the password is never in my code or in Terraform state.
+resource "aws_secretsmanager_secret" "jenkins_admin" {
+  name        = "${var.project}/jenkins/admin"
+  description = "Jenkins admin login - made by the server on first boot"
+
+  # Delete straight away on destroy, so tomorrow's apply can use the same name again
+  recovery_window_in_days = 0
+}
+
+# --- IAM role --------------------------------------------------------------------
+
+resource "aws_iam_role" "jenkins" {
+  name               = "${var.project}-jenkins-role"
+  assume_role_policy = data.aws_iam_policy_document.ec2_assume.json
+}
+
+resource "aws_iam_role_policy_attachment" "jenkins_ssm" {
+  role       = aws_iam_role.jenkins.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
+# Only allowed to write its own admin password
+data "aws_iam_policy_document" "jenkins" {
+  statement {
+    actions   = ["secretsmanager:PutSecretValue"]
+    resources = [aws_secretsmanager_secret.jenkins_admin.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "jenkins" {
+  name   = "${var.project}-jenkins-policy"
+  role   = aws_iam_role.jenkins.id
+  policy = data.aws_iam_policy_document.jenkins.json
+}
+
+resource "aws_iam_instance_profile" "jenkins" {
+  name = "${var.project}-jenkins-profile"
+  role = aws_iam_role.jenkins.name
+}
+
+# --- First-boot setup (cloud-init) -------------------------------------------------
+# yamlencode turns this into valid YAML, so I don't have to worry about indents or quotes.
+
+locals {
+  jenkins_files = "${path.module}/../jenkins"
+
+  jenkins_user_data = join("\n", ["#cloud-config", yamlencode({
+    hostname                  = "${var.project}-jenkins"
+    preserve_hostname         = false
+    prefer_fqdn_over_hostname = false
+
+    # Jenkins' own package repository (the stable LTS releases).
+    # Settings copied from Jenkins' official file: https://pkg.jenkins.io/rpm-stable/jenkins.repo
+    yum_repos = {
+      jenkins = {
+        name          = "Jenkins LTS"
+        baseurl       = "https://pkg.jenkins.io/rpm-stable"
+        gpgkey        = "https://pkg.jenkins.io/rpm-stable/repodata/repomd.xml.key"
+        gpgcheck      = true # check each package is signed by Jenkins
+        repo_gpgcheck = true # check the package list itself is signed too
+        enabled       = true
+      }
+    }
+
+    packages = ["java-21-amazon-corretto-headless", "fontconfig", "jenkins", "docker", "git", "jq"]
+
+    write_files = [
+      { path = "/var/lib/jenkins/casc_configs/jenkins.yaml", content = file("${local.jenkins_files}/jenkins.yaml") },
+      { path = "/var/lib/jenkins/plugins.txt", content = file("${local.jenkins_files}/plugins.txt") },
+      { path = "/etc/systemd/system/jenkins.service.d/override.conf", content = file("${local.jenkins_files}/override.conf") },
+      {
+        path        = "/usr/local/bin/jenkins-setup.sh"
+        permissions = "0700"
+        content = templatefile("${local.jenkins_files}/setup.sh", {
+          region    = var.aws_region
+          secret_id = aws_secretsmanager_secret.jenkins_admin.name
+        })
+      },
+    ]
+
+    runcmd = [["bash", "/usr/local/bin/jenkins-setup.sh"]]
+  })])
+}
+
+# --- The server --------------------------------------------------------------------
+
+resource "aws_instance" "jenkins" {
+  ami                    = data.aws_ssm_parameter.al2023.value
+  instance_type          = var.jenkins_instance_type # 4 GB memory: Jenkins needs it
+  subnet_id              = aws_subnet.private["a"].id
+  vpc_security_group_ids = [aws_security_group.main["jenkins"].id]
+  key_name               = aws_key_pair.main.key_name
+  iam_instance_profile   = aws_iam_instance_profile.jenkins.name
+
+  user_data                   = local.jenkins_user_data
+  user_data_replace_on_change = true # changing the setup builds a fresh server
+
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
+  }
+
+  root_block_device {
+    volume_type           = "gp3"
+    volume_size           = 30 # builds, workspaces and Docker images need room
+    encrypted             = true
+    delete_on_termination = true
+  }
+
+  tags = {
+    Name = "${var.project}-jenkins"
+    Role = "jenkins"
+  }
+
+  lifecycle {
+    ignore_changes = [ami]
+  }
+}
