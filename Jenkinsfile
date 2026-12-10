@@ -1,10 +1,12 @@
-// BankApp CI/CD pipeline (BANKAPPGA-63 / 44).
+// BankApp CI/CD pipeline (BANKAPPGA-63 / 44 / 56).
 // Jenkins clones this repo with a read-only deploy key, then:
 //   Checkout -> Secret scan -> Build and test -> SonarQube analysis -> Quality gate
-//   -> Dependency-Check (libraries) -> Docker build -> Trivy (image)
+//   -> Dependency-Check (libraries) -> Docker build -> Trivy (image) -> Publish release
 // Each security gate stops the build on a High or Critical vulnerability.
 // Gates and exceptions: app/security/SECURITY-EXCEPTIONS.md
-// Next steps will add: push to Nexus, deploy.
+// Only a build that passes every gate is published to Nexus, with a unique release ID,
+// its image digest and a release.json that says exactly what's in it.
+// Next steps will add: deploy by digest.
 
 pipeline {
     agent any
@@ -23,8 +25,20 @@ pipeline {
                 script {
                     // Short commit ID, used later to tag the image so every build is traceable
                     env.GIT_SHORT = sh(returnStdout: true, script: 'git rev-parse --short=7 HEAD').trim()
+                    env.GIT_FULL  = sh(returnStdout: true, script: 'git rev-parse HEAD').trim()
+
+                    // BANKAPPGA-56: a unique release ID for this build, e.g. 1.0.0-20261210T221500Z-abc1234
+                    //   version from pom.xml + build time (UTC) + commit.
+                    // The time makes it unique even if the same commit is built twice
+                    // (Jenkins' build number restarts at 1 after every rebuild, so it can't be used).
+                    // The T and Z stop Maven mistaking it for a SNAPSHOT timestamp.
+                    def base = sh(returnStdout: true,
+                        script: "sed -n 's#.*<version>\\(.*\\)-SNAPSHOT</version>.*#\\1#p' app/pom.xml | head -1").trim()
+                    def stamp = sh(returnStdout: true, script: 'date -u +%Y%m%dT%H%M%SZ').trim()
+                    env.RELEASE_ID = "${base}-${stamp}-${env.GIT_SHORT}"
+                    currentBuild.displayName = "#${env.BUILD_NUMBER} ${env.RELEASE_ID}"   // shows in the build list
                 }
-                echo "Building commit ${env.GIT_SHORT}"
+                echo "Building commit ${env.GIT_SHORT} as release ${env.RELEASE_ID}"
             }
         }
 
@@ -95,7 +109,13 @@ pipeline {
                 dir('app') {
                     // Packages the jar that was just tested and scanned (see app/Dockerfile).
                     // Tagged with the commit ID, so every image traces back to its exact code.
-                    sh 'docker build -t bankapp:$GIT_SHORT .'
+                    // The labels put the release ID and commit inside the image (docker inspect shows them).
+                    sh '''
+                        docker build \
+                          --label org.opencontainers.image.version="$RELEASE_ID" \
+                          --label org.opencontainers.image.revision="$GIT_FULL" \
+                          -t bankapp:$GIT_SHORT .
+                    '''
                 }
             }
         }
@@ -124,10 +144,74 @@ pipeline {
                 }
             }
         }
+
+        stage('Publish release') {
+            // BANKAPPGA-56. Only reached if every gate above passed.
+            // Both Nexus repos are ALLOW_ONCE: a release ID can never be overwritten.
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'bankapp-nexus-jenkins',
+                                                  usernameVariable: 'NEXUS_USR', passwordVariable: 'NEXUS_PSW')]) {
+                    sh '''
+                        IMAGE="$NEXUS_REGISTRY/bankapp/bankapp:$RELEASE_ID"
+
+                        # 1. Push the exact image Trivy just scanned. Never a "latest" tag.
+                        echo "$NEXUS_PSW" | docker login -u "$NEXUS_USR" --password-stdin "$NEXUS_REGISTRY"
+                        docker tag bankapp:$GIT_SHORT "$IMAGE"
+                        docker push "$IMAGE"
+                        docker logout "$NEXUS_REGISTRY"
+
+                        # 2. The digest: a fingerprint of the image's contents. Deploys will use this,
+                        #    so stage and prod are guaranteed to run byte-for-byte the same image.
+                        DIGEST_REF=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")
+                        DIGEST=${DIGEST_REF#*@}
+                        case "$DIGEST" in
+                          sha256:*) echo "Image digest: $DIGEST" ;;
+                          *) echo "ERROR: could not read the image digest after the push"; exit 1 ;;
+                        esac
+
+                        # 3. release.json: what this release is, and where it came from
+                        jq -n \
+                          --arg id "$RELEASE_ID" --arg commit "$GIT_FULL" --arg branch "$GIT_BRANCH" \
+                          --arg jar_sha "$(sha256sum app/target/bankapp.jar | cut -d' ' -f1)" \
+                          --arg image "$IMAGE" --arg digest "$DIGEST" --arg ref "$DIGEST_REF" \
+                          --arg build "$BUILD_URL" --arg time "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+                          '{release_id: $id,
+                            git: {commit: $commit, branch: $branch},
+                            jar: {group: "com.motivalogic", artifact: "bankapp", version: $id, sha256: $jar_sha},
+                            image: {tag: $image, digest: $digest, deploy_reference: $ref},
+                            built_by: $build, built_at: $time}' > release.json
+                        cat release.json
+                    '''
+                }
+
+                // 4. Upload the tested jar and release.json to Nexus (bankapp-releases).
+                //    The Maven settings file has no password: the plugin adds the Nexus login only for this step.
+                configFileProvider([configFile(fileId: 'bankapp-maven-settings', variable: 'MVN_SETTINGS')]) {
+                    dir('app') {
+                        sh '''
+                            ./mvnw -B -s "$MVN_SETTINGS" deploy:deploy-file \
+                              -DrepositoryId=nexus-releases -Durl="$NEXUS_URL/repository/bankapp-releases/" \
+                              -Dfile=target/bankapp.jar -DgroupId=com.motivalogic -DartifactId=bankapp \
+                              -Dversion="$RELEASE_ID" -Dpackaging=jar -DgeneratePom=true \
+                              -Dfiles=../release.json -Dclassifiers=release -Dtypes=json
+                        '''
+                    }
+                }
+                echo "Published release ${env.RELEASE_ID}"
+            }
+            post {
+                success {
+                    // Also kept in Jenkins; fingerprint lets Jenkins track this exact file
+                    archiveArtifacts artifacts: 'release.json', fingerprint: true
+                }
+            }
+        }
     }
 
     post {
         always {
+            // Remove this build's images from the Jenkins disk (they're safe in Nexus)
+            sh 'docker rmi -f "bankapp:$GIT_SHORT" "$NEXUS_REGISTRY/bankapp/bankapp:$RELEASE_ID" > /dev/null 2>&1 || true'
             cleanWs()   // empty the workspace so nothing is left on the Jenkins disk
         }
     }
