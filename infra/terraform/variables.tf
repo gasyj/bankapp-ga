@@ -131,3 +131,11 @@ variable "jenkins_instance_type" {
   type        = string
   default     = "c7i-flex.large"
 }
+
+# --- BANKAPPGA-20: SonarQube --------------------------------------------------------
+
+variable "sonarqube_instance_type" {
+  description = "SonarQube size: 2 vCPU and 8 GB memory (SonarQube + search engine + database), free-tier eligible"
+  type        = string
+  default     = "m7i-flex.large"
+}

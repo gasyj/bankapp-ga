@@ -41,6 +41,7 @@ locals {
     ansible-ssh-from-jenkins   = { sg = "ansible", port = local.ports.ssh, from = "jenkins", desc = "Jenkins triggers Ansible deploys" }
     jenkins-ui-from-alb        = { sg = "jenkins", port = local.ports.app, from = "alb", desc = "Jenkins UI and GitHub webhooks" }
     jenkins-ssh-from-ansible   = { sg = "jenkins", port = local.ports.ssh, from = "ansible", desc = "Ansible configures Jenkins" }
+    jenkins-from-sonarqube     = { sg = "jenkins", port = local.ports.app, from = "sonarqube", desc = "SonarQube webhook: analysis finished" }
     sonarqube-ui-from-alb      = { sg = "sonarqube", port = local.ports.sonarqube, from = "alb", desc = "SonarQube UI" }
     sonarqube-from-jenkins     = { sg = "sonarqube", port = local.ports.sonarqube, from = "jenkins", desc = "Code analysis from the pipeline" }
     sonarqube-ssh-from-ansible = { sg = "sonarqube", port = local.ports.ssh, from = "ansible", desc = "Ansible configures SonarQube" }

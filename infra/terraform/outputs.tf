@@ -91,3 +91,13 @@ output "jenkins_password_command" {
   description = "Shows the Jenkins admin password from Secrets Manager"
   value       = "aws secretsmanager get-secret-value --secret-id ${aws_secretsmanager_secret.jenkins_admin.name} --query SecretString --output text --profile ${var.aws_profile} --region ${var.aws_region}"
 }
+
+output "sonarqube_tunnel_command" {
+  description = "Opens SonarQube on http://localhost:9000 through SSM"
+  value       = "aws ssm start-session --target ${aws_instance.sonarqube.id} --document-name AWS-StartPortForwardingSession --parameters portNumber=9000,localPortNumber=9000 --profile ${var.aws_profile} --region ${var.aws_region}"
+}
+
+output "sonarqube_password_command" {
+  description = "Shows the SonarQube admin password from Secrets Manager"
+  value       = "aws secretsmanager get-secret-value --secret-id ${aws_secretsmanager_secret.sonarqube_admin.name} --query SecretString --output text --profile ${var.aws_profile} --region ${var.aws_region}"
+}

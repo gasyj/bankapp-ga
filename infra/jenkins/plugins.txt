@@ -8,3 +8,5 @@ credentials-binding
 docker-workflow
 timestamper
 ws-cleanup
+sonar
+aws-secrets-manager-credentials-provider
