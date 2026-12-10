@@ -1,6 +1,6 @@
 // BankApp CI/CD pipeline (BANKAPPGA-63 / 44).
 // Jenkins clones this repo with a read-only deploy key, then:
-//   Checkout -> Build and test -> SonarQube analysis -> Quality gate
+//   Checkout -> Secret scan -> Build and test -> SonarQube analysis -> Quality gate
 //   -> Dependency-Check (libraries) -> Docker build -> Trivy (image)
 // Each security gate stops the build on a High or Critical vulnerability.
 // Gates and exceptions: app/security/SECURITY-EXCEPTIONS.md
@@ -25,6 +25,14 @@ pipeline {
                     env.GIT_SHORT = sh(returnStdout: true, script: 'git rev-parse --short=7 HEAD').trim()
                 }
                 echo "Building commit ${env.GIT_SHORT}"
+            }
+        }
+
+        stage('Secret scan') {
+            steps {
+                // Fails the build if a password, key or token has been committed to the repo.
+                // Runs first, before anything is built or pushed. Needs no vulnerability database.
+                sh 'trivy fs --scanners secret --no-progress --exit-code 1 .'
             }
         }
 

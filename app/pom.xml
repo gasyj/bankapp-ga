@@ -29,7 +29,7 @@
         <log4j2.version>2.26.1</log4j2.version>
         <jacoco.version>0.8.12</jacoco.version>
         <sonar-maven-plugin.version>4.0.0.4121</sonar-maven-plugin.version>
-        <owasp-dependency-check.version>12.1.0</owasp-dependency-check.version>
+        <owasp-dependency-check.version>13.0.0</owasp-dependency-check.version>
 
         <!-- OWASP Dependency-Check reads its NVD API key from the NVD_API_KEY environment variable
              (Jenkins fills it from Secrets Manager). The key is never written in this file.
