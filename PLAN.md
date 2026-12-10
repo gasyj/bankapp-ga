@@ -7,7 +7,7 @@ For every part: write in the README why it exists and one alternative I consider
 - [x] Region: eu-north-1 (account is locked to it; eu-west-1 is blocked)
 - [x] AWS account and CLI profile: `default` (712592479971)
 - [ ] `yoriyori.buzz` hosted zone exists in that account
-- [ ] Get the BankApp source code into `app/` (rebuilt and understood, not blindly copied)
+- [x] Get the BankApp source code into `app/` (team's Java code reused and credited, explained and studied; DevSecOps parts my own) (BANKAPPGA-13, PR #9)
 
 ## Mon–Tue: foundations
 - [x] Private GitHub repo `gasyj/bankapp-ga`; `protect-main` ruleset (not enforced on a free private repo: documented in README)
@@ -15,24 +15,24 @@ For every part: write in the README why it exists and one alternative I consider
 - [x] Terraform S3 backend with locking (`infra/bootstrap`, native S3 lockfile)
 - [x] Terraform network: VPC, subnets, IGW, routes, NAT per AZ, security groups, key pair (plain files in `infra/terraform`, no modules yet)
 - [x] Terraform: bastion with IMDSv2 and SSM (BANKAPPGA-11, PR #4)
-- [ ] Terraform: Ansible server (BANKAPPGA-12)
-- [ ] Terraform: Docker hosts, Jenkins, SonarQube
-- [ ] Jenkins configured with JCasC (no manual clicking after a rebuild)
+- [x] Terraform: Ansible server and dynamic inventory (BANKAPPGA-12, PR #5; story stays open until the deploy works)
+- [x] Terraform: Docker hosts in Auto Scaling groups (BANKAPPGA-16), Jenkins (BANKAPPGA-19, PR #6), SonarQube (BANKAPPGA-20, PR #7)
+- [x] Jenkins configured with JCasC (no manual clicking after a rebuild) (BANKAPPGA-19, 63, PR #10)
 
 ## Wed: platform services
-- [ ] Nexus (Maven + Docker repos, "allow once" write policy, setup script)
-- [ ] SonarQube
+- [x] Nexus (Maven + Docker repos, "allow once" write policy, setup script, daily data snapshots) (BANKAPPGA-21, PR #8)
+- [x] SonarQube (project, token, webhook and quality gate set up by script) (BANKAPPGA-20, PR #7)
 - [ ] RDS MySQL + Flyway
 - [ ] DB-users Lambda (`bankapp_app`, `bankapp_migrate`) with `time_sleep` for the IAM delay
-- [ ] Secrets Manager / SSM; Jenkins reads its Nexus login from Secrets Manager
+- [x] Secrets Manager; Jenkins reads its Nexus login, SonarQube token, deploy key and NVD key from Secrets Manager
 
 ## Thu: pipeline to the image
-- [ ] Build, unit tests, JaCoCo coverage
-- [ ] OWASP Dependency-Check and SonarQube quality gate
-- [ ] Trivy image scan (improvement)
+- [x] Build, unit tests, JaCoCo coverage (BANKAPPGA-63, PR #10)
+- [x] OWASP Dependency-Check and SonarQube quality gate (BANKAPPGA-44, PR #11)
+- [x] Trivy image scan (improvement), plus a Trivy secret scan (BANKAPPGA-44, PR #11)
 - [ ] Image pushed to Nexus; release ID + digest in `release.json`; release ID as image label
 - [ ] Path filter so only relevant changes trigger the pipeline
-- [ ] Screenshot one failed build per gate
+- [ ] Screenshot one failed build per gate (Dependency-Check and Trivy done; SonarQube gate still to show)
 
 ## Fri: deploy and rollback
 - [ ] Staging and prod Docker hosts with separate IAM roles (prove staging can't read prod secrets)
@@ -40,7 +40,7 @@ For every part: write in the README why it exists and one alternative I consider
 - [ ] Ansible deploy by digest; health check; smoke test; last-good in SSM
 - [ ] Manual approval before prod
 - [ ] Automated rollback, including after a rebuild (keep last-good images safe)
-- [ ] Actuator lockdown (`/actuator/metrics` needs login) and Swagger off in prod
+- [ ] Actuator lockdown (`/actuator/metrics` needs login) and Swagger off in prod (Swagger done in BANKAPPGA-44; Actuator still to do, story 62)
 - [ ] Run A (good deploy) and Run B (broken deploy, auto rollback) evidence
 
 ## Sat: monitoring
@@ -49,7 +49,7 @@ For every part: write in the README why it exists and one alternative I consider
 
 ## Sun: prove and document
 - [ ] Architecture diagram matching what Terraform builds (draft merged in PR #1; recheck at the end)
-- [ ] README and runbook (rebuild, roll back, rotate secrets): infrastructure part written
+- [ ] README and runbook (rebuild, roll back, rotate secrets): infrastructure and pipeline parts written
 - [ ] Full destroy-and-rebuild to prove reproducibility
 
 ## Progress notes
@@ -58,3 +58,4 @@ For every part: write in the README why it exists and one alternative I consider
 - **7 Dec 2026:** repo created and pushed; architecture diagram drafted (PR #1, BANKAPPGA-1).
 - **8 Dec 2026:** state bucket created and verified (PR #2, BANKAPPGA-3). Network built story by story (BANKAPPGA-4 to 10), one commit each; destroyed at end of day (68 resources).
 - **9 Dec 2026:** network rebuilt from code in 1m41s (68 resources), proving repeatability. PR #3 opened. README infrastructure section written. Admin IP had changed overnight: refreshed in `terraform.tfvars`.
+- **10 Dec 2026:** SonarQube (PR #7) and Nexus (PR #8) built with hands-free setup. BankApp code and "build once" Dockerfile added (PR #9). Jenkins now clones the private repo with a read-only deploy key and runs the Jenkinsfile (BANKAPPGA-63, PR #10). Security gates added: secret scan, Dependency-Check, Trivy, with time-limited exceptions (BANKAPPGA-44, PR #11). The gates found real issues: Swagger UI's DOMPurify (CVSS 10; Swagger off in prod, exception EX-001 until 24 Dec) and 12 HIGH Alpine packages (fixed with `apk upgrade`). A demo branch with Text4Shell was blocked. `bankapp` job on `main` green.

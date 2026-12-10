@@ -13,18 +13,30 @@ An individual rebuild of the BankApp platform: a Java Spring Boot banking app de
 | Architecture diagram | Done (BANKAPPGA-1) |
 | Terraform state backend (S3, native locking) | Done (BANKAPPGA-3) |
 | Network: VPC, subnets, IGW, routes, NAT, security groups, key pair | Done (BANKAPPGA-4 to 10) |
-| Servers, ALB, DNS, databases, pipeline, deploy, monitoring | Planned (see PLAN.md) |
+| Bastion (IMDSv2, SSM) | Done (BANKAPPGA-11, PR #4) |
+| Ansible server and stage/prod Docker hosts (Auto Scaling groups) | Built (BANKAPPGA-12, 16, PR #5); deploy playbooks to come |
+| Jenkins, set up entirely by code (JCasC) | Done (BANKAPPGA-19, PR #6; BANKAPPGA-63, PR #10) |
+| SonarQube with quality gate | Done (BANKAPPGA-20, PR #7) |
+| Nexus: Maven and Docker repositories | Done (BANKAPPGA-21, PR #8) |
+| BankApp code and non-root Dockerfile | Done (BANKAPPGA-13, PR #9) |
+| Pipeline security gates: secrets, Dependency-Check, Trivy | Done (BANKAPPGA-44, PR #11) |
+| Push to Nexus, deploy, rollback, ALB, DNS, databases, monitoring | Planned (see PLAN.md) |
 
 ## Repository layout
 
 ```
 infra/
   bootstrap/    one-time Terraform project: the S3 bucket that stores Terraform state
-  terraform/    main stack: network now; servers, ALB, RDS to follow
+  terraform/    main stack: network, bastion, Ansible, Jenkins, SonarQube, Nexus, Docker hosts
+  jenkins/      first-boot script, plugin list and JCasC file (jenkins.yaml) for Jenkins
+  sonarqube/    first-boot script for SonarQube
+  nexus/        first-boot script for Nexus
+  docker/       Docker settings for the hosts that pull from Nexus
+  ansible/      ansible.cfg and the dynamic AWS inventory
+app/            BankApp source (Spring Boot), Dockerfile, security/ (gate exceptions)
 docs/
   architecture/ diagram (.drawio source + .png)
-app/            BankApp source (to come)
-Jenkinsfile     pipeline (to come)
+Jenkinsfile     the pipeline
 ```
 
 ## Region
@@ -172,6 +184,71 @@ A Budget alarm is set in the account. Set `single_nat_gateway = true` to halve t
 
 ---
 
+# CI/CD platform and pipeline
+
+## Servers
+
+All in the private subnets, no public IPs. I reach them with SSM port forwarding (`terraform output` prints the tunnel commands).
+
+| Server | Fixed private IP | What sets it up |
+|---|---|---|
+| Jenkins | 172.16.3.10 | `infra/jenkins/setup.sh` installs Jenkins, its plugins and Trivy; JCasC (`jenkins.yaml`) configures the rest |
+| SonarQube | 172.16.3.11 | `infra/sonarqube/setup.sh` starts SonarQube and PostgreSQL in Docker, creates the project, token and webhook |
+| Nexus | 172.16.3.12 | `infra/nexus/setup.sh` mounts the data volume, starts Nexus, creates repositories, roles and service users |
+
+The IPs are fixed so each server's config can point at the others without a circular Terraform dependency.
+
+## Secrets: nothing in the code or the state
+
+| Secret | Created by | Used by |
+|---|---|---|
+| Jenkins, SonarQube and Nexus admin passwords | Each server at first boot (random), stored in Secrets Manager | Me, when I log in |
+| SonarQube token, Nexus `jenkins` login | SonarQube / Nexus at first boot | Jenkins |
+| GitHub deploy key (read-only) | Me, once, by hand | Jenkins, to clone this private repo |
+| NVD API key | Me, once, by hand | Dependency-Check |
+
+Terraform creates the empty secrets and gives each server's IAM role only `PutSecretValue` on its own secrets,
+so the values never pass through Terraform. The two secrets I created by hand survive the nightly destroy;
+Terraform only looks up their ARNs (`data` sources). Jenkins reads secrets through the
+AWS Secrets Manager Credentials Provider plugin: a secret tagged `jenkins:credentials:type` shows up as a
+Jenkins credential, and the role may read only the ones it needs.
+
+## Jenkins set up by code (BANKAPPGA-63)
+
+After a rebuild Jenkins comes back with no manual steps:
+
+- **Plugins** from `infra/jenkins/plugins.txt`, installed at first boot.
+- **JCasC** (`infra/jenkins/jenkins.yaml`): admin user, SonarQube server, a Maven settings file for Nexus
+  (no password in it: the login is added from Secrets Manager only during a build), GitHub's published SSH
+  host key, and the jobs.
+- **The `bankapp` job** clones `git@github.com:gasyj/bankapp-ga.git` with the deploy key and runs the root `Jenkinsfile` from `main`.
+- **Tools:** Java comes from the server; Maven comes from the Maven Wrapper in `app/`, so every build uses the version pinned in Git.
+
+## Pipeline stages
+
+```
+Checkout -> Secret scan -> Build and test -> SonarQube analysis -> Quality gate
+         -> Dependency-Check -> Docker build -> Trivy image scan
+```
+
+| Stage | Fails the build when |
+|---|---|
+| Secret scan (Trivy) | A password, key or token is committed |
+| Build and test | A test fails or line coverage is under 80% (JaCoCo) |
+| Quality gate (SonarQube) | New code fails "Sonar way" (new issues, unreviewed hotspots, coverage, duplication) |
+| Dependency-Check | A library has a vulnerability with CVSS 7 or more |
+| Trivy image scan | The image has a fixable HIGH or CRITICAL vulnerability |
+
+The Dependency-Check and Trivy reports and the test results are saved on every build, pass or fail.
+Approved exceptions are time-limited and expire on their own: see
+[app/security/SECURITY-EXCEPTIONS.md](app/security/SECURITY-EXCEPTIONS.md).
+
+Proof the gates work (BANKAPPGA-44): branch builds failed on Swagger UI's DOMPurify (CVSS 10) and on 12 HIGH
+Alpine packages; a demo branch (never merged) with commons-text 1.9 (Text4Shell, CVE-2022-42889) was
+blocked by Dependency-Check; the `bankapp` job on `main` passes every stage.
+
+---
+
 # Design decisions: why it exists and one alternative
 
 | Part | Why | Alternative considered |
@@ -194,6 +271,21 @@ A Budget alarm is set in the account. Set `single_nat_gateway = true` to halve t
 | Bastion + SSH | Matches the diagram; Ansible needs SSH | SSM Session Manager: no port 22, IAM-controlled, logged |
 | Key generated locally, public key uploaded | Private key never in state | `tls_private_key`: private key in plain text in state |
 | Naming `<project>-<env>-<component>-<az>` | Consistent, sortable, one variable | Team prefix `19thoct` (shared account) |
+| Servers set themselves up at first boot (user data + API calls) | Rebuild is one `terraform apply`, no clicking | Ansible after boot: more flexible, one more step to run |
+| Servers make their own passwords and store them in Secrets Manager | Passwords never in code, user data or state | `random_password` in Terraform: simpler, but the password sits in the state file |
+| Fixed private IPs for Jenkins, SonarQube, Nexus | Breaks the circular dependency between servers | Private DNS names (Route 53 private zone): nicer, one more resource |
+| Jenkins Configuration as Code (JCasC) | Jenkins is rebuilt nightly; config must come back identical | Back up `JENKINS_HOME`: restores everything, but config isn't reviewed in Git |
+| Secrets Manager credentials plugin | Jenkins never stores secrets on its disk; IAM controls which it can read | Jenkins' own credential store: secrets lost on every rebuild |
+| Read-only GitHub deploy key | Access to one repo only, can't push | Personal access token: tied to my account and all my repos |
+| GitHub host key pinned from GitHub's published list | Jenkins can't be tricked into sending the key to a fake server | "Accept first connection": trusts whatever answers first |
+| Maven Wrapper instead of a Jenkins Maven tool | The Maven version is pinned in Git, same on my laptop and Jenkins | Jenkins global tool: one more thing to configure and keep in step |
+| "Build once" Dockerfile (packages the tested jar) | The image holds exactly the jar that was tested and scanned | Multi-stage build: self-contained, but compiles a second time |
+| `apk upgrade` in the Dockerfile | Gets Alpine security fixes before the base image is rebuilt | Wait for a new base image; or pin by digest and update with Renovate |
+| Dependency-Check and Trivy | Dependency-Check covers Java libraries; Trivy also covers OS packages and the Java runtime | Trivy alone: faster, one tool, but the brief names Dependency-Check |
+| Thresholds: CVSS ≥ 7 / HIGH and CRITICAL with a fix | Blocks serious issues without blocking on things nobody can fix yet | Fail on everything: safest, but releases stop for unfixable findings |
+| Exceptions expire in the tool itself (`until`, `expired_at`) | A forgotten exception stops working on its own | A spreadsheet of exceptions: relies on people remembering |
+| Swagger UI off in prod | Removes a vulnerable page and hides the API map from attackers | Remove SpringDoc completely: no docs page in dev either |
+| Test pipeline changes on a branch with a throwaway job | `main` never gets a broken Jenkinsfile | Multibranch pipeline: builds every branch automatically (planned with the webhook) |
 
 # Known risks and gaps
 
@@ -206,3 +298,13 @@ A Budget alarm is set in the account. Set `single_nat_gateway = true` to halve t
 | No VPC Flow Logs yet | Cost of log storage | Flow logs to CloudWatch or S3 for incident investigation |
 | No VPC endpoints yet | Kept the network story focused | S3 gateway endpoint (free) to cut NAT data charges |
 | Servers allowed all outbound | Updates and image pulls through NAT | Per-port egress rules or an egress proxy |
+| Builds run on the Jenkins controller | One small server; saves vCPU quota | Separate build agents, so a build can't touch Jenkins itself |
+| Docker registry over HTTP inside the VPC | No certificate yet | TLS through the ALB or a certificate on Nexus |
+| SonarQube and Jenkins history lost on every destroy | No persistent volumes for them | Separate EBS volumes with snapshots, like Nexus |
+| `sonarqube:community` image not pinned | Tag kept simple | Pin the exact version or digest |
+| Maven Wrapper download not checked by SHA-256 | Not set yet | Add `distributionSha256Sum` to `maven-wrapper.properties` |
+| Builds started by hand | The GitHub webhook needs the ALB and domain | Webhook with a path filter once the ALB is up |
+| No headroom in the vCPU quota (16 used of 16) | Free plan limit | Ask AWS for a quota increase, or smaller instances |
+| Exceptions approved by me (solo project) | No second person | A team lead or security reviewer approves the PR |
+| `apk upgrade` makes image builds less reproducible | Patches arrive between builds | Pin the base image by digest and update it with Renovate; every build is scanned anyway |
+| `management.endpoint.health.show-details: always` in prod | Copied from the team's config | `when-authorized` (story 62) |
