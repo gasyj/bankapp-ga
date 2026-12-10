@@ -27,6 +27,14 @@ jenkins:
     loggedInUsersCanDoAnything:
       allowAnonymousRead: false
 
+# Jenkins only trusts GitHub's published SSH host key (from GitHub's docs),
+# so it can't be tricked into sending the deploy key to a fake "github.com".
+security:
+  gitHostKeyVerificationConfiguration:
+    sshHostKeyVerificationStrategy:
+      manuallyProvidedKeyVerificationStrategy:
+        approvedHostKeys: "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
+
 unclassified:
   location:
     url: "http://localhost:8080/"
@@ -40,8 +48,53 @@ unclassified:
         serverUrl: "${SONARQUBE_URL}"
         credentialsId: "bankapp-sonarqube-token"
 
+  # Maven settings for uploading to Nexus. The file has no password in it:
+  # the plugin adds the "bankapp-nexus-jenkins" login (from Secrets Manager) only while a build uses it.
+  # The server IDs match <distributionManagement> in app/pom.xml.
+  globalConfigFiles:
+    configs:
+      - mavenSettings:
+          id: "bankapp-maven-settings"
+          name: "BankApp Maven settings (Nexus)"
+          comment: "Set by JCasC"
+          isReplaceAll: true
+          content: |
+            <settings>
+              <servers>
+                <server><id>nexus-releases</id></server>
+                <server><id>nexus-snapshots</id></server>
+              </servers>
+            </settings>
+          serverCredentialMappings:
+            - serverId: "nexus-releases"
+              credentialsId: "bankapp-nexus-jenkins"
+            - serverId: "nexus-snapshots"
+              credentialsId: "bankapp-nexus-jenkins"
+
 # A small test pipeline, so I can prove Jenkins runs pipelines and can use Java, Git and Docker
 jobs:
+  # The real BankApp pipeline. Jenkins clones my private repo with the read-only deploy key
+  # and runs the Jenkinsfile at the root of the repo.
+  - script: |
+      pipelineJob('bankapp') {
+        description('BankApp CI/CD pipeline - runs the Jenkinsfile from gasyj/bankapp-ga (main)')
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote {
+                  url('git@github.com:gasyj/bankapp-ga.git')
+                  credentials('bankapp-github-deploy-key')
+                }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(true)
+          }
+        }
+      }
+
   - script: |
       pipelineJob('smoke-test') {
         description('Checks Jenkins can run a pipeline and use Java, Git and Docker')
