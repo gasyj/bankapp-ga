@@ -1,14 +1,4 @@
-# Files Docker should never send into the build.
-# Keeps the build fast and stops secrets or junk ending up in the image.
-target/
-.git
-.gitignore
-.idea/
-.vscode/
-*.iml
-.env
-*.log
-README.md
-api-examples.http
-Dockerfile
-.dockerignore
+# Allow-list: Docker ignores EVERYTHING in this folder except the built jar.
+# So source code, .git, .env files or secrets can never end up in the image by accident.
+*
+!target/bankapp.jar
