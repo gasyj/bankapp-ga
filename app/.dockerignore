@@ -1,0 +1,14 @@
+# Files Docker should never send into the build.
+# Keeps the build fast and stops secrets or junk ending up in the image.
+target/
+.git
+.gitignore
+.idea/
+.vscode/
+*.iml
+.env
+*.log
+README.md
+api-examples.http
+Dockerfile
+.dockerignore
