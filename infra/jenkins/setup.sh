@@ -26,11 +26,21 @@ java -jar /opt/jenkins-plugin-manager.jar \
   --plugin-file /var/lib/jenkins/plugins.txt
 chown -R jenkins:jenkins /var/lib/jenkins
 
-# 3. Let Jenkins build Docker images
+# 3. Install Trivy (image scanner), pinned, and check the download against Trivy's published checksum
+TRIVY_VERSION="0.77.0"
+TRIVY_RPM="trivy_$${TRIVY_VERSION}_Linux-64bit.rpm"
+TRIVY_URL="https://github.com/aquasecurity/trivy/releases/download/v$TRIVY_VERSION"
+cd /tmp
+curl -fsSLO "$TRIVY_URL/$TRIVY_RPM"
+curl -fsSL "$TRIVY_URL/trivy_$${TRIVY_VERSION}_checksums.txt" | grep " $TRIVY_RPM$" | sha256sum -c -
+rpm -i "$TRIVY_RPM"
+trivy --version | head -1
+
+# 4. Let Jenkins build Docker images
 systemctl enable --now docker
 usermod -aG docker jenkins
 
-# 4. Start Jenkins
+# 5. Start Jenkins
 systemctl daemon-reload
 systemctl enable --now jenkins
 echo "Jenkins started"

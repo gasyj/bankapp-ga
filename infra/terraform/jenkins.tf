@@ -34,6 +34,11 @@ data "aws_secretsmanager_secret" "github_deploy_key" {
   name = "${var.project}-github-deploy-key"
 }
 
+# NVD API key for OWASP Dependency-Check. Also created once by hand, outside Terraform.
+data "aws_secretsmanager_secret" "nvd_api_key" {
+  name = "${var.project}-nvd-api-key"
+}
+
 data "aws_iam_policy_document" "jenkins" {
   # Write its own admin password
   statement {
@@ -55,6 +60,7 @@ data "aws_iam_policy_document" "jenkins" {
       aws_secretsmanager_secret.sonarqube_token.arn,
       aws_secretsmanager_secret.nexus_jenkins.arn,
       data.aws_secretsmanager_secret.github_deploy_key.arn,
+      data.aws_secretsmanager_secret.nvd_api_key.arn,
     ]
   }
 }
