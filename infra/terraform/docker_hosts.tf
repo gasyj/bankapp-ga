@@ -26,11 +26,16 @@ resource "aws_iam_role_policy_attachment" "app_ssm" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
-# Read the Ansible server's public key, and nothing else
+# Read the Ansible server's public key and the Nexus pull-only login, nothing else
 data "aws_iam_policy_document" "app" {
   statement {
     actions   = ["ssm:GetParameter"]
     resources = [aws_ssm_parameter.ansible_public_key.arn]
+  }
+
+  statement {
+    actions   = ["secretsmanager:GetSecretValue"]
+    resources = [aws_secretsmanager_secret.nexus_puller.arn]
   }
 }
 
@@ -89,6 +94,10 @@ resource "aws_launch_template" "app" {
   user_data = base64encode(<<-EOF
     #cloud-config
     preserve_hostname: true
+    write_files:
+      - path: /etc/docker/daemon.json
+        content: |
+          ${indent(6, templatefile("${path.module}/../docker/daemon.json.tpl", { registry = local.nexus_registry }))}
     packages:
       - docker
     runcmd:

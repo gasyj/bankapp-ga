@@ -44,8 +44,11 @@ data "aws_iam_policy_document" "jenkins" {
 
   # Read only the secrets Jenkins actually uses
   statement {
-    actions   = ["secretsmanager:GetSecretValue"]
-    resources = [aws_secretsmanager_secret.sonarqube_token.arn]
+    actions = ["secretsmanager:GetSecretValue"]
+    resources = [
+      aws_secretsmanager_secret.sonarqube_token.arn,
+      aws_secretsmanager_secret.nexus_jenkins.arn,
+    ]
   }
 }
 
@@ -89,9 +92,15 @@ locals {
     write_files = [
       { path = "/var/lib/jenkins/casc_configs/jenkins.yaml", content = file("${local.jenkins_files}/jenkins.yaml") },
       { path = "/var/lib/jenkins/plugins.txt", content = file("${local.jenkins_files}/plugins.txt") },
+      # Docker may use the Nexus registry over plain HTTP (private network only, see README)
+      { path = "/etc/docker/daemon.json", content = templatefile("${path.module}/../docker/daemon.json.tpl", { registry = local.nexus_registry }) },
       {
-        path    = "/etc/systemd/system/jenkins.service.d/override.conf"
-        content = templatefile("${local.jenkins_files}/override.conf", { sonarqube_url = "http://${local.private_ips.sonarqube}:9000" })
+        path = "/etc/systemd/system/jenkins.service.d/override.conf"
+        content = templatefile("${local.jenkins_files}/override.conf", {
+          sonarqube_url  = "http://${local.private_ips.sonarqube}:9000"
+          nexus_url      = "http://${local.private_ips.nexus}:8081"
+          nexus_registry = local.nexus_registry
+        })
       },
       {
         path        = "/usr/local/bin/jenkins-setup.sh"

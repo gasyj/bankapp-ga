@@ -101,3 +101,18 @@ output "sonarqube_password_command" {
   description = "Shows the SonarQube admin password from Secrets Manager"
   value       = "aws secretsmanager get-secret-value --secret-id ${aws_secretsmanager_secret.sonarqube_admin.name} --query SecretString --output text --profile ${var.aws_profile} --region ${var.aws_region}"
 }
+
+output "nexus_tunnel_command" {
+  description = "Opens Nexus on http://localhost:8081 through SSM"
+  value       = "aws ssm start-session --target ${aws_instance.nexus.id} --document-name AWS-StartPortForwardingSession --parameters portNumber=8081,localPortNumber=8081 --profile ${var.aws_profile} --region ${var.aws_region}"
+}
+
+output "nexus_password_command" {
+  description = "Shows the Nexus admin password from Secrets Manager"
+  value       = "aws secretsmanager get-secret-value --secret-id ${aws_secretsmanager_secret.nexus_admin.name} --query SecretString --output text --profile ${var.aws_profile} --region ${var.aws_region}"
+}
+
+output "nexus_registry" {
+  description = "Docker registry address (private network only)"
+  value       = local.nexus_registry
+}
