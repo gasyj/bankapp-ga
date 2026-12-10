@@ -15,7 +15,10 @@ LABEL org.opencontainers.image.title="bankapp" \
 
 # A normal user to run the app. If someone breaks into the app, they are not root.
 # A fixed number (10001) so Docker or Kubernetes can check "not root" by ID.
-RUN addgroup -S -g 10001 bankapp && adduser -S -D -H -u 10001 -G bankapp bankapp
+# Also install Alpine's latest security fixes (BANKAPPGA-44: Trivy found fixed OpenSSL, busybox
+# and sqlite CVEs that the base image didn't have yet). --no-cache keeps the package index out of the image.
+RUN apk upgrade --no-cache \
+ && addgroup -S -g 10001 bankapp && adduser -S -D -H -u 10001 -G bankapp bankapp
 
 WORKDIR /app
 

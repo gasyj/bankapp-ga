@@ -1,5 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Known false positives or accepted CVEs go here, each with a reason and an end date.
-     Empty on purpose: I start with no exceptions. -->
+<!--
+  Approved, time-limited exceptions for OWASP Dependency-Check.
+  Process and rules: see SECURITY-EXCEPTIONS.md in this folder.
+
+  Every exception MUST have:
+    - until="YYYY-MM-DDZ"  the expiry date. After it, the exception stops working and the build fails again.
+    - <notes>              justification, owner, who approved it and the Jira ticket.
+    - one exact CVE        never a whole library or a wildcard.
+
+  Template (copy, fill in, keep it short-lived):
+
+  <suppress until="2027-01-31Z">
+    <notes>Justification: ... | Owner: ... | Approved by: ... | Jira: BANKAPPGA-...</notes>
+    <packageUrl regex="true">^pkg:maven/org\.example/library@.*$</packageUrl>
+    <cve>CVE-0000-00000</cve>
+  </suppress>
+
+  Every entry needs a matching row in SECURITY-EXCEPTIONS.md (same EX number and expiry).
+-->
 <suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+  <suppress until="2026-12-24Z">
+    <notes>EX-001. Owner: Gaston. Why: DOMPurify inside Swagger UI 5.36.0 (newest release, no fix yet). Swagger UI is turned off in prod, so the vulnerable page is only served in dev. Jira: BANKAPPGA-44 / BANKAPPGA-62.</notes>
+    <packageUrl regex="true">^pkg:javascript/DOMPurify@3\.4\.17$</packageUrl>
+    <cve>CVE-2026-144292</cve>
+  </suppress>
 </suppressions>

@@ -1,0 +1,15 @@
+# Approved, time-limited exceptions for the Trivy image scan.
+# Process and rules: see security/SECURITY-EXCEPTIONS.md
+#
+# Every exception MUST have:
+#   - id:          one exact CVE (never a wildcard)
+#   - statement:   justification, owner, who approved it and the Jira ticket
+#   - expired_at:  the expiry date. After it, Trivy ignores this entry and the build fails again.
+#
+# Template:
+#   - id: CVE-0000-00000
+#     statement: "Justification: ... | Owner: ... | Approved by: ... | Jira: BANKAPPGA-..."
+#     expired_at: 2027-01-31
+#
+# No exceptions yet.
+vulnerabilities: []

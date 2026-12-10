@@ -29,12 +29,11 @@
         <log4j2.version>2.26.1</log4j2.version>
         <jacoco.version>0.8.12</jacoco.version>
         <sonar-maven-plugin.version>4.0.0.4121</sonar-maven-plugin.version>
-        <owasp-dependency-check.version>12.1.0</owasp-dependency-check.version>
+        <owasp-dependency-check.version>13.0.0</owasp-dependency-check.version>
 
-        <!-- OWASP Dependency-Check: pass a key with -Dnvd.api.key=$NVD_API_KEY in CI
-             (https://nvd.nist.gov/developers/request-an-api-key) - without it the
-             first NVD download is slow and rate-limited. -->
-        <nvd.api.key></nvd.api.key>
+        <!-- OWASP Dependency-Check reads its NVD API key from the NVD_API_KEY environment variable
+             (Jenkins fills it from Secrets Manager). The key is never written in this file.
+             Fail the build on any vulnerability with CVSS 7 or more (High and Critical). -->
         <dependency-check.failBuildOnCVSS>7</dependency-check.failBuildOnCVSS>
 
         <!-- SonarQube - override sonar.host.url / sonar.token from Jenkins (withSonarQubeEnv) -->
@@ -229,13 +228,13 @@
                 <version>${owasp-dependency-check.version}</version>
                 <configuration>
                     <failBuildOnCVSS>${dependency-check.failBuildOnCVSS}</failBuildOnCVSS>
-                    <nvdApiKey>${nvd.api.key}</nvdApiKey>
+                    <nvdApiKeyEnvironmentVariable>NVD_API_KEY</nvdApiKeyEnvironmentVariable>
                     <nvdApiDelay>4000</nvdApiDelay>
                     <skipTestScope>true</skipTestScope>
                     <skipProvidedScope>true</skipProvidedScope>
                     <!-- Sonatype OSS Index now requires an account; NVD data is enough -->
                     <ossindexAnalyzerEnabled>false</ossindexAnalyzerEnabled>
-                    <!-- Approved, time-limited exceptions: see security/EXCEPTIONS.md -->
+                    <!-- Approved, time-limited exceptions: see security/SECURITY-EXCEPTIONS.md -->
                     <suppressionFiles>
                         <suppressionFile>${project.basedir}/security/dependency-check-suppressions.xml</suppressionFile>
                     </suppressionFiles>
