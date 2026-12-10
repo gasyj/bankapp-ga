@@ -76,3 +76,18 @@ output "app_asg_names" {
   description = "Auto Scaling group for each environment's Docker hosts"
   value       = { for env, asg in aws_autoscaling_group.app : env => asg.name }
 }
+
+output "jenkins_instance_id" {
+  description = "Jenkins server's instance ID (used for the SSM tunnel)"
+  value       = aws_instance.jenkins.id
+}
+
+output "jenkins_tunnel_command" {
+  description = "Opens Jenkins on http://localhost:8080 through SSM (no SSH, no open port)"
+  value       = "aws ssm start-session --target ${aws_instance.jenkins.id} --document-name AWS-StartPortForwardingSession --parameters portNumber=8080,localPortNumber=8080 --profile ${var.aws_profile} --region ${var.aws_region}"
+}
+
+output "jenkins_password_command" {
+  description = "Shows the Jenkins admin password from Secrets Manager"
+  value       = "aws secretsmanager get-secret-value --secret-id ${aws_secretsmanager_secret.jenkins_admin.name} --query SecretString --output text --profile ${var.aws_profile} --region ${var.aws_region}"
+}

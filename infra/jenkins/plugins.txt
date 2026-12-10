@@ -1,0 +1,10 @@
+# Plugins Jenkins installs on first boot (newest version that fits this Jenkins).
+configuration-as-code
+job-dsl
+workflow-aggregator
+pipeline-stage-view
+git
+credentials-binding
+docker-workflow
+timestamper
+ws-cleanup
