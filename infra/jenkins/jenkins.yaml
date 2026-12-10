@@ -13,6 +13,15 @@ jenkins:
         - id: "admin"
           password: "${JENKINS_ADMIN_PASSWORD}"
 
+  # Nexus addresses every pipeline can use as $NEXUS_URL and $NEXUS_REGISTRY
+  globalNodeProperties:
+    - envVars:
+        env:
+          - key: "NEXUS_URL"
+            value: "${NEXUS_URL}"
+          - key: "NEXUS_REGISTRY"
+            value: "${NEXUS_REGISTRY}"
+
   # You must log in to see or do anything
   authorizationStrategy:
     loggedInUsersCanDoAnything:
@@ -89,6 +98,61 @@ jobs:
                 }
               }
             '''.stripIndent())
+          }
+        }
+      }
+
+  # Checks Jenkins can upload to and download from Nexus with its own service login,
+  # for both a Maven artifact and a Docker image, and that anonymous downloads are refused.
+  - script: |
+      pipelineJob('nexus-test') {
+        description('Uploads and downloads a test artifact and Docker image with the Jenkins Nexus login')
+        definition {
+          cps {
+            sandbox(true)
+            script("""
+              pipeline {
+                agent any
+                environment {
+                  NEXUS = credentials('bankapp-nexus-jenkins')
+                }
+                stages {
+                  stage('Maven artifact') {
+                    steps {
+                      sh '''
+                        FILE=com/bankapp/nexus-test/1.0.\$BUILD_NUMBER/nexus-test-1.0.\$BUILD_NUMBER.txt
+                        echo "test artifact from build \$BUILD_NUMBER" > artifact.txt
+                        curl -fsS -u "\$NEXUS_USR:\$NEXUS_PSW" --upload-file artifact.txt "\$NEXUS_URL/repository/bankapp-releases/\$FILE"
+                        curl -fsS -u "\$NEXUS_USR:\$NEXUS_PSW" -o downloaded.txt "\$NEXUS_URL/repository/bankapp-releases/\$FILE"
+                        cmp artifact.txt downloaded.txt && echo "upload and download OK"
+                        CODE=\$(curl -s -o /dev/null -w "%{http_code}" "\$NEXUS_URL/repository/bankapp-releases/\$FILE")
+                        echo "without a login Nexus answers: \$CODE"
+                        [ "\$CODE" = "401" ]
+                      '''
+                    }
+                  }
+                  stage('Docker image') {
+                    steps {
+                      sh '''
+                        IMAGE=\$NEXUS_REGISTRY/bankapp/nexus-test:\$BUILD_NUMBER
+                        echo "\$NEXUS_PSW" | docker login -u "\$NEXUS_USR" --password-stdin "\$NEXUS_REGISTRY"
+                        docker pull -q busybox:1.37
+                        docker tag busybox:1.37 "\$IMAGE"
+                        docker push "\$IMAGE"
+                        docker rmi "\$IMAGE"
+                        docker pull "\$IMAGE"
+                        echo "push and pull OK"
+                      '''
+                    }
+                  }
+                }
+                post {
+                  always {
+                    sh 'docker logout "\$NEXUS_REGISTRY" || true'
+                  }
+                }
+              }
+            """.stripIndent())
           }
         }
       }

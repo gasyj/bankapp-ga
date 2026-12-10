@@ -139,3 +139,17 @@ variable "sonarqube_instance_type" {
   type        = string
   default     = "m7i-flex.large"
 }
+
+# --- BANKAPPGA-21: Nexus ---------------------------------------------------------------
+
+variable "nexus_instance_type" {
+  description = "Nexus size: 2 vCPU and 4 GB memory, free-tier eligible"
+  type        = string
+  default     = "c7i-flex.large"
+}
+
+variable "nexus_accept_eula" {
+  description = "Set to true to accept the Sonatype Nexus Community Edition licence (EULA) on first boot. Uploads are blocked until it is accepted."
+  type        = bool
+  default     = false
+}
