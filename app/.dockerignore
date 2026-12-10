@@ -1,0 +1,4 @@
+# Allow-list: Docker ignores EVERYTHING in this folder except the built jar.
+# So source code, .git, .env files or secrets can never end up in the image by accident.
+*
+!target/bankapp.jar

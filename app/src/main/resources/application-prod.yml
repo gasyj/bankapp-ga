@@ -1,0 +1,29 @@
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    # CT-62: Flyway runs the migrations as bankapp_migrate (the deploy playbook writes
+    # FLYWAY_USERNAME / FLYWAY_PASSWORD to db.env). Falls back to the app login if not set.
+    user: ${FLYWAY_USERNAME:${DB_USERNAME}}
+    password: ${FLYWAY_PASSWORD:${DB_PASSWORD}}
+
+management:
+  endpoint:
+    health:
+      show-details: always
+
+server:
+  forward-headers-strategy: framework
