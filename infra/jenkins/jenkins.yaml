@@ -22,6 +22,15 @@ unclassified:
   location:
     url: "http://localhost:8080/"
 
+  # The SonarQube server. The token is the credential "bankapp-sonarqube-token",
+  # which Jenkins reads straight from AWS Secrets Manager (it isn't stored in Jenkins).
+  sonarGlobalConfiguration:
+    buildWrapperEnabled: false
+    installations:
+      - name: "sonarqube"
+        serverUrl: "${SONARQUBE_URL}"
+        credentialsId: "bankapp-sonarqube-token"
+
 # A small test pipeline, so I can prove Jenkins runs pipelines and can use Java, Git and Docker
 jobs:
   - script: |
@@ -37,6 +46,44 @@ jobs:
                   stage('Tools') {
                     steps {
                       sh 'java -version && git --version && docker --version && docker ps'
+                    }
+                  }
+                }
+              }
+            '''.stripIndent())
+          }
+        }
+      }
+
+  # Sends a tiny sample to SonarQube and waits for the quality gate.
+  # Proves Jenkins can log in to SonarQube with the token. The real app replaces this later.
+  - script: |
+      pipelineJob('sonarqube-test') {
+        description('Sends a small sample to SonarQube and waits for the quality gate')
+        definition {
+          cps {
+            sandbox(true)
+            script('''
+              pipeline {
+                agent any
+                stages {
+                  stage('Sample code') {
+                    steps {
+                      writeFile file: 'src/hello.py', text: 'def greet(name):\\n    return "Hello " + name\\n'
+                    }
+                  }
+                  stage('SonarQube analysis') {
+                    steps {
+                      withSonarQubeEnv('sonarqube') {
+                        sh 'docker run --rm --user "$(id -u):$(id -g)" -e SONAR_HOST_URL="$SONAR_HOST_URL" -e SONAR_TOKEN="$SONAR_AUTH_TOKEN" -e SONAR_USER_HOME=/usr/src/.sonar -v "$PWD:/usr/src" sonarsource/sonar-scanner-cli -Dsonar.projectKey=bankapp -Dsonar.sources=src -Dsonar.working.directory=/usr/src/.scannerwork'
+                      }
+                    }
+                  }
+                  stage('Quality gate') {
+                    steps {
+                      timeout(time: 5, unit: 'MINUTES') {
+                        waitForQualityGate abortPipeline: true
+                      }
                     }
                   }
                 }

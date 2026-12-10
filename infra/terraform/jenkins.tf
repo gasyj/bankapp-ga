@@ -28,11 +28,24 @@ resource "aws_iam_role_policy_attachment" "jenkins_ssm" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
-# Only allowed to write its own admin password
 data "aws_iam_policy_document" "jenkins" {
+  # Write its own admin password
   statement {
     actions   = ["secretsmanager:PutSecretValue"]
     resources = [aws_secretsmanager_secret.jenkins_admin.arn]
+  }
+
+  # The AWS Secrets Manager plugin lists secrets to find the ones tagged for Jenkins.
+  # Listing shows names only, never values. AWS doesn't allow narrowing ListSecrets.
+  statement {
+    actions   = ["secretsmanager:ListSecrets"]
+    resources = ["*"]
+  }
+
+  # Read only the secrets Jenkins actually uses
+  statement {
+    actions   = ["secretsmanager:GetSecretValue"]
+    resources = [aws_secretsmanager_secret.sonarqube_token.arn]
   }
 }
 
@@ -76,7 +89,10 @@ locals {
     write_files = [
       { path = "/var/lib/jenkins/casc_configs/jenkins.yaml", content = file("${local.jenkins_files}/jenkins.yaml") },
       { path = "/var/lib/jenkins/plugins.txt", content = file("${local.jenkins_files}/plugins.txt") },
-      { path = "/etc/systemd/system/jenkins.service.d/override.conf", content = file("${local.jenkins_files}/override.conf") },
+      {
+        path    = "/etc/systemd/system/jenkins.service.d/override.conf"
+        content = templatefile("${local.jenkins_files}/override.conf", { sonarqube_url = "http://${local.private_ips.sonarqube}:9000" })
+      },
       {
         path        = "/usr/local/bin/jenkins-setup.sh"
         permissions = "0700"
@@ -97,6 +113,7 @@ resource "aws_instance" "jenkins" {
   ami                    = data.aws_ssm_parameter.al2023.value
   instance_type          = var.jenkins_instance_type # 4 GB memory: Jenkins needs it
   subnet_id              = aws_subnet.private["a"].id
+  private_ip             = local.private_ips.jenkins # fixed, so SonarQube's webhook can find it
   vpc_security_group_ids = [aws_security_group.main["jenkins"].id]
   key_name               = aws_key_pair.main.key_name
   iam_instance_profile   = aws_iam_instance_profile.jenkins.name
