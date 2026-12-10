@@ -87,6 +87,15 @@
             <version>${springdoc.version}</version>
         </dependency>
 
+        <!-- DEMO ONLY (BANKAPPGA-44) - NEVER MERGE. A deliberately vulnerable library to prove
+             the security gate blocks a release. commons-text 1.9 has Text4Shell
+             (CVE-2022-42889, CVSS 9.8, fixed in 1.10.0). -->
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-text</artifactId>
+            <version>1.9</version>
+        </dependency>
+
         <!-- Database migrations (prod profile) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
