@@ -28,6 +28,12 @@ resource "aws_iam_role_policy_attachment" "jenkins_ssm" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
+# The GitHub deploy key. I created this secret once by hand (not in Terraform), so it survives
+# the nightly destroy and the key is never in Terraform state. Terraform only looks up its ARN.
+data "aws_secretsmanager_secret" "github_deploy_key" {
+  name = "${var.project}-github-deploy-key"
+}
+
 data "aws_iam_policy_document" "jenkins" {
   # Write its own admin password
   statement {
@@ -48,6 +54,7 @@ data "aws_iam_policy_document" "jenkins" {
     resources = [
       aws_secretsmanager_secret.sonarqube_token.arn,
       aws_secretsmanager_secret.nexus_jenkins.arn,
+      data.aws_secretsmanager_secret.github_deploy_key.arn,
     ]
   }
 }
