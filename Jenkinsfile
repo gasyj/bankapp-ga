@@ -46,7 +46,9 @@ pipeline {
             steps {
                 // Fails the build if a password, key or token has been committed to the repo.
                 // Runs first, before anything is built or pushed. Needs no vulnerability database.
-                sh 'trivy fs --scanners secret --no-progress --exit-code 1 .'
+                // --offline-scan: don't look up pom.xml parents on Maven Central. A secret scan needs no
+                // network, and build #1 on 11 Dec failed here on a Maven Central 429 (rate limit).
+                sh 'trivy fs --scanners secret --offline-scan --no-progress --exit-code 1 .'
             }
         }
 
