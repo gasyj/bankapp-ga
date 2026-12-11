@@ -1,0 +1,9 @@
+# Deploy a release to one environment: pull it (BANKAPPGA-14), then run it (BANKAPPGA-15).
+#
+# Run from infra/ansible on the Ansible server:
+#   ansible-playbook playbooks/deploy.yml -e target_env=stage -e image_ref=<image.deploy_reference from release.json>
+- name: Pull the release image
+  ansible.builtin.import_playbook: pull-image.yml
+
+- name: Run the container
+  ansible.builtin.import_playbook: run-container.yml

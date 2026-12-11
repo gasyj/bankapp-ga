@@ -1,0 +1,108 @@
+# BANKAPPGA-15: run the BankApp container from the pulled image, connected to this environment's database.
+#
+# The host reads its OWN database details with its own IAM role (stage can't read prod's),
+# and writes them straight to a root-only file. The password never comes back to the Ansible server.
+#
+# Run:  ansible-playbook playbooks/run-container.yml -e target_env=stage -e image_ref=<deploy_reference>
+- name: Run the BankApp container
+  hosts: "env_{{ target_env }}"
+  become: true
+  gather_facts: false
+
+  vars:
+    app_port: 8080
+    container_name: bankapp
+
+  tasks:
+    - name: Refuse anything that isn't a digest
+      ansible.builtin.assert:
+        that:
+          - target_env in ['stage', 'prod']
+          - image_ref is match('^.+/bankapp/bankapp@sha256:[a-f0-9]{64}$')
+      run_once: true
+
+    - name: Write this environment's database settings to a root-only file
+      ansible.builtin.shell: |
+        set -euo pipefail
+        umask 077
+        mkdir -p /etc/bankapp
+        export DB_HOST=$(aws ssm get-parameter --region eu-north-1 --name /bankapp/{{ target_env }}/db/endpoint --query Parameter.Value --output text)
+        ARN=$(aws ssm get-parameter --region eu-north-1 --name /bankapp/{{ target_env }}/db/secret-arn --query Parameter.Value --output text)
+        aws secretsmanager get-secret-value --region eu-north-1 --secret-id "$ARN" --query SecretString --output text \
+        | python3 -c '
+        import sys, json, os
+        d = json.load(sys.stdin)
+        print("SPRING_PROFILES_ACTIVE=prod")
+        print("DB_URL=jdbc:mysql://" + os.environ["DB_HOST"] + ":3306/bankapp?sslMode=REQUIRED")
+        print("DB_USERNAME=" + d["username"])
+        print("DB_PASSWORD=" + d["password"])
+        ' > /etc/bankapp/db.env.new
+        mv /etc/bankapp/db.env.new /etc/bankapp/db.env
+      no_log: true # the script handles the password; never print it
+
+    - name: Remember what was running before (for rollback)
+      ansible.builtin.shell: |
+        {% raw %}docker inspect --format '{{.Config.Image}}' {% endraw %}{{ container_name }} > /etc/bankapp/previous-image 2>/dev/null || true
+      changed_when: false
+
+    - name: Remove the old container
+      ansible.builtin.command: docker rm -f {{ container_name }}
+      register: rm
+      changed_when: rm.rc == 0
+      failed_when: false
+
+    - name: Start the new container (hardened)
+      ansible.builtin.command: >
+        docker run -d --name {{ container_name }}
+        --restart unless-stopped
+        -p {{ app_port }}:8080
+        --env-file /etc/bankapp/db.env
+        --read-only --tmpfs /tmp
+        --cap-drop ALL
+        --security-opt no-new-privileges
+        --memory 700m
+        --log-opt max-size=10m --log-opt max-file=3
+        {{ image_ref }}
+
+    - name: Wait for the app to report healthy, then check it
+      block:
+        - name: Wait for /actuator/health to say UP (Flyway runs the migrations first)
+          ansible.builtin.uri:
+            url: "http://localhost:{{ app_port }}/actuator/health"
+            return_content: true
+          register: health
+          until: health.status == 200 and health.json.status == 'UP'
+          retries: 30
+          delay: 10
+
+        - name: Check the app reached the database
+          ansible.builtin.assert:
+            that: health.json.components.db.status == 'UP'
+            fail_msg: "App is up but the database check isn't: {{ health.json.components.db | default('no db details') }}"
+      rescue:
+        - name: Show why it failed (last 50 log lines)
+          ansible.builtin.command: docker logs --tail 50 {{ container_name }}
+          register: logs
+          changed_when: false
+          failed_when: false
+
+        - name: Print the logs and stop
+          ansible.builtin.fail:
+            msg: "{{ logs.stdout_lines + logs.stderr_lines }}"
+
+    - name: Check the running container uses exactly this digest
+      ansible.builtin.shell: |
+        {% raw %}docker inspect --format '{{.Config.Image}}' {% endraw %}{{ container_name }}
+      register: running
+      changed_when: false
+      failed_when: running.stdout != image_ref
+
+    - name: Record the deployed release on the host
+      ansible.builtin.copy:
+        dest: /etc/bankapp/current-release
+        content: "{{ image_ref }} deployed {{ now(utc=true).strftime('%Y-%m-%dT%H:%M:%SZ') }}\n"
+        mode: "0644"
+
+    - name: Done
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} ({{ target_env }}) runs {{ image_ref }}, health UP, database UP"

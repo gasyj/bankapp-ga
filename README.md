@@ -21,7 +21,8 @@ An individual rebuild of the BankApp platform: a Java Spring Boot banking app de
 | BankApp code and non-root Dockerfile | Done (BANKAPPGA-13, PR #9) |
 | Pipeline security gates: secrets, Dependency-Check, Trivy | Done (BANKAPPGA-44, PR #11) |
 | RDS MySQL for stage and prod (reusable module, prod Multi-AZ) | Built (BANKAPPGA-53); failover test with the app to come |
-| Deploy, rollback, ALB, DNS, monitoring | Planned (see PLAN.md) |
+| Ansible deploy by digest: pull image (BANKAPPGA-14), run container (BANKAPPGA-15) | Stage done and tested; prod, Jenkins trigger and rollback to come |
+| Rollback, ALB, DNS, monitoring | Planned (see PLAN.md) |
 
 ## Repository layout
 
@@ -194,6 +195,30 @@ stage reaching the server even if the password leaked.
 On a team, a second person would approve the PR and the plan. Running Terraform from a pipeline with a manual
 approval step (and no one applying from a laptop) is the next improvement.
 
+## Deploying with Ansible (BANKAPPGA-14, 15)
+
+From `infra/ansible` on the Ansible server:
+
+```bash
+ansible-playbook playbooks/deploy.yml -e target_env=stage -e image_ref=<image.deploy_reference from release.json>
+```
+
+| Playbook | What it does |
+|---|---|
+| `pull-image.yml` (14) | Refuses anything that isn't a digest; the host logs in to Nexus with the pull-only login, pulls by digest, logs out, and checks Docker holds that digest |
+| `run-container.yml` (15) | The host reads its own DB address and secret (SSM + Secrets Manager) and writes `/etc/bankapp/db.env` (root, 600); saves the previous image for rollback; starts the container hardened; waits for health UP and checks the database is UP; checks the running digest; writes `/etc/bankapp/current-release` |
+| `deploy.yml` | Runs both |
+
+Hosts are found by the dynamic inventory (`env_stage`, `env_prod` from the `Env` tag), so nothing is hand-copied after a rebuild.
+The DB address and secret ARN come from SSM parameters `/bankapp/<env>/db/endpoint` and `/bankapp/<env>/db/secret-arn`, written by Terraform.
+
+**Story 14 pulls instead of building.** Jenkins builds, scans and pushes the image once (BANKAPPGA-56).
+Building it again on each host would run an image that was never scanned.
+
+**Tested 11 Dec 2026 on stage** (release `1.0.0-20261211T225912Z-f43ca1e`): `failed=0`; the container runs
+`@sha256:0773f3de…` as uid 10001 with a read-only filesystem, all capabilities dropped and `no-new-privileges`;
+`db.env` is `root:root 600`; Flyway applied migration v1 on MySQL 8.4 over TLS; health shows `db: MySQL, UP`.
+
 **Still to do:** a controlled failover test (`aws rds reboot-db-instance --force-failover`) showing the app
 reconnects, once the app is deployed.
 
@@ -347,6 +372,11 @@ blocked by Dependency-Check; the `bankapp` job on `main` passes every stage.
 | `require_secure_transport = 1` | The database refuses unencrypted connections, whatever the app does | Rely on the app's connection settings |
 | Deletion protection on prod only | Prod can't be deleted by accident, even by `terraform destroy`; stage stays easy to rebuild | `prevent_destroy` in Terraform: only stops Terraform, not the console or CLI |
 | Each app role reads only its own DB secret | A broken-into stage host can't get the prod password | One shared app role: simpler, no isolation |
+| Ansible pulls the image by digest instead of building it | Hosts run exactly the image that was scanned | Build on each host: what story 14's title suggests, but unscanned and could differ per host |
+| The host fetches its own DB password at deploy time | The password never passes through the Ansible server or its output; stage can't fetch prod's | Ansible Vault: password encrypted in Git, a second copy that rotation in AWS would break |
+| DB address in SSM Parameter Store, written by Terraform | Survives the nightly rebuild with no hand-copying | Pass it as an Ansible variable: must be updated after every rebuild |
+| `command` module for Docker instead of `community.docker` | No extra collection; each command reads plainly | `community.docker.docker_container`: idempotent, more features |
+| Container hardening (`--read-only`, `--cap-drop ALL`, `no-new-privileges`, memory limit) | Limits what an attacker can do inside a broken-into app | Defaults: writable filesystem and Docker's default capabilities |
 
 # Known risks and gaps
 
@@ -374,3 +404,7 @@ blocked by Dependency-Check; the `bankapp` job on `main` passes every stage.
 | Apps connect as the admin user for now | The DB-users Lambda isn't built yet | Separate least-privilege users per app, created by the Lambda |
 | Stage database is single-AZ | Cost | Multi-AZ, so stage tests failover the same way as prod |
 | Prod changes approved by me alone (solo project) | No second person | A second reviewer on the PR and plan; Terraform applied from a pipeline with approval |
+| Deploys run by hand from the Ansible server; playbooks copied there by me | Jenkins trigger not built yet | Jenkins calls Ansible with the release's `deploy_reference` after the gates |
+| A few seconds' downtime per deploy (old container removed, then new one started) | One host per environment | Rolling or blue/green deploy behind the ALB |
+| App connects to RDS with `sslMode=REQUIRED` (encrypted, server certificate not checked) | Java doesn't trust the RDS CA by default | `VERIFY_IDENTITY` with the RDS CA bundle in a trust store |
+| NVD database downloaded again after every rebuild (15 minutes on the first build) | Jenkins disk isn't persistent | Keep the Dependency-Check data on a persistent volume or a shared cache |
