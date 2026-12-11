@@ -116,3 +116,13 @@ output "nexus_registry" {
   description = "Docker registry address (private network only)"
   value       = local.nexus_registry
 }
+
+output "db_endpoints" {
+  description = "RDS MySQL address for each environment (private network only)"
+  value       = { for env, db in module.db : env => db.address }
+}
+
+output "db_secret_arns" {
+  description = "Secrets Manager secret holding each database's admin login (made and kept by AWS)"
+  value       = { for env, db in module.db : env => db.secret_arn }
+}

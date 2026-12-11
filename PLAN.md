@@ -22,7 +22,9 @@ For every part: write in the README why it exists and one alternative I consider
 ## Wed: platform services
 - [x] Nexus (Maven + Docker repos, "allow once" write policy, setup script, daily data snapshots) (BANKAPPGA-21, PR #8)
 - [x] SonarQube (project, token, webhook and quality gate set up by script) (BANKAPPGA-20, PR #7)
-- [ ] RDS MySQL + Flyway
+- [x] RDS MySQL for stage and prod: reusable module, prod Multi-AZ, deletion protection, AWS-managed passwords (BANKAPPGA-53)
+- [ ] Failover test with the app reconnecting (BANKAPPGA-53)
+- [ ] Flyway database migrations
 - [ ] DB-users Lambda (`bankapp_app`, `bankapp_migrate`) with `time_sleep` for the IAM delay
 - [x] Secrets Manager; Jenkins reads its Nexus login, SonarQube token, deploy key and NVD key from Secrets Manager
 
@@ -35,7 +37,7 @@ For every part: write in the README why it exists and one alternative I consider
 - [ ] Screenshot one failed build per gate (Dependency-Check and Trivy done; SonarQube gate still to show)
 
 ## Fri: deploy and rollback
-- [ ] Staging and prod Docker hosts with separate IAM roles (prove staging can't read prod secrets)
+- [x] Staging and prod Docker hosts with separate IAM roles (proved 11 Dec: stage denied the prod DB secret, and blocked from the prod DB)
 - [ ] Prod Auto Scaling group behind ALB (more than one host); new hosts start last-good on boot
 - [ ] Ansible deploy by digest; health check; smoke test; last-good in SSM
 - [ ] Manual approval before prod
