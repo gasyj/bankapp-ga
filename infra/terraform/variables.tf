@@ -115,6 +115,24 @@ variable "app_instance_type" {
   default     = "t3.micro"
 }
 
+variable "db_instance_class" {
+  description = "RDS MySQL size (free tier)"
+  type        = string
+  default     = "db.t4g.micro"
+}
+
+variable "prod_db_multi_az" {
+  description = "Prod database keeps a standby in the second AZ (BANKAPPGA-53)"
+  type        = bool
+  default     = true
+}
+
+variable "prod_db_deletion_protection" {
+  description = "Refuse to delete the prod database. Set to false (and apply) before the nightly destroy"
+  type        = bool
+  default     = true
+}
+
 variable "app_host_count" {
   description = "How many Docker hosts per environment. Prod has 2 so it survives losing one."
   type        = map(number)

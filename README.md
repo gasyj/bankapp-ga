@@ -20,7 +20,8 @@ An individual rebuild of the BankApp platform: a Java Spring Boot banking app de
 | Nexus: Maven and Docker repositories | Done (BANKAPPGA-21, PR #8) |
 | BankApp code and non-root Dockerfile | Done (BANKAPPGA-13, PR #9) |
 | Pipeline security gates: secrets, Dependency-Check, Trivy | Done (BANKAPPGA-44, PR #11) |
-| Push to Nexus, deploy, rollback, ALB, DNS, databases, monitoring | Planned (see PLAN.md) |
+| RDS MySQL for stage and prod (reusable module, prod Multi-AZ) | Built (BANKAPPGA-53); failover test with the app to come |
+| Deploy, rollback, ALB, DNS, monitoring | Planned (see PLAN.md) |
 
 ## Repository layout
 
@@ -109,6 +110,7 @@ The SSH key must exist first: `ssh-keygen -t ed25519 -f ~/.ssh/bankapp -C "banka
 | `nat.tf` | `bankapp-nat-a/b` with Elastic IPs; private default routes to each AZ's own NAT |
 | `security_groups.tf` | 11 groups (`bankapp-<role>-sg`) and 35 rules |
 | `keypair.tf` | `bankapp-key` (public key only) |
+| `rds.tf` + `modules/rds/` | `bankapp-stage-db` and `bankapp-prod-db` (MySQL 8.4), each with its own subnet group and TLS-only parameter group |
 
 **Outputs** (`terraform output`): `vpc_id`, `vpc_cidr`, `public_subnet_ids`, `private_subnet_ids`, `internet_gateway_id`, `nat_public_ips`, `security_group_ids` (by role), `key_pair_name`, `key_pair_fingerprint`. Later stories (servers, ALB, RDS) consume these.
 
@@ -148,13 +150,61 @@ Explicit `depends_on`: Elastic IPs and NAT gateways depend on the internet gatew
 | Databases cannot start outbound connections | `security_groups.tf` |
 | SSH from `0.0.0.0/0` impossible (validation) | `variables.tf` |
 | Private SSH key never in Terraform state | `keypair.tf` |
+| Databases private, encrypted, TLS-only | `modules/rds/main.tf` |
+| Database passwords made and kept by AWS, never in code or state | `modules/rds/main.tf` (`manage_master_user_password`) |
+| Each environment's hosts can read only their own database secret | `docker_hosts.tf` |
+| Prod database can't be deleted by accident | `rds.tf` (deletion protection) |
+
+## Databases (BANKAPPGA-53)
+
+One reusable module, `modules/rds/`, called once per environment from `rds.tf`:
+
+| | Stage | Prod |
+|---|---|---|
+| Size | `db.t4g.micro` | `db.t4g.micro` |
+| Multi-AZ (standby in the other AZ) | No | **Yes** |
+| Automatic backups | 1 day | 1 day (the free plan's maximum; real prod would keep 7-35) |
+| Deletion protection | Off | **On** |
+| Encrypted, not public, TLS required | Yes | Yes |
+| Admin password | Its own secret, made by AWS | Its own secret, made by AWS |
+| Who can connect (security group) | Stage app hosts, DB-users Lambda | Prod app hosts, DB-users Lambda |
+| Who can read the password (IAM) | Stage app role | Prod app role |
+
+`terraform output db_endpoints` and `terraform output db_secret_arns` give the addresses and secret ARNs.
+
+**Proof that stage can't reach prod** (11 Dec 2026, run on a stage Docker host through SSM):
+
+| Test | Result |
+|---|---|
+| Read the stage DB secret | Allowed |
+| Read the prod DB secret | `AccessDeniedException` (IAM) |
+| Connect to the stage DB on 3306 | Connected |
+| Connect to the prod DB on 3306 | Timed out (security group drops it) |
+
+Two separate layers protect prod: IAM stops stage getting the password, and the security group stops
+stage reaching the server even if the password leaked.
+
+**How prod infrastructure changes are approved:**
+
+1. Every change is made on a branch and merged through a pull request (one story per PR).
+2. `terraform plan -out=tfplan` is reviewed before applying: destroys first, then changes, then adds.
+3. `terraform apply tfplan` applies exactly the reviewed plan and nothing else.
+4. Deletion protection means even an approved `destroy` can't remove the prod database without a separate, deliberate step.
+
+On a team, a second person would approve the PR and the plan. Running Terraform from a pipeline with a manual
+approval step (and no one applying from a laptop) is the next improvement.
+
+**Still to do:** a controlled failover test (`aws rds reboot-db-instance --force-failover`) showing the app
+reconnects, once the app is deployed.
+
 
 ## Destroy procedure (end of every working day)
 
 ```bash
 cd infra/terraform           # NOT infra/bootstrap
+terraform apply -var prod_db_deletion_protection=false   # 1 to change: turns off prod DB deletion protection
 terraform plan -destroy      # optional: review what will go
-terraform destroy            # type "yes"; about 2 minutes
+terraform destroy            # type "yes"; about 10-15 minutes (the databases take longest)
 terraform state list         # should print nothing
 ```
 
@@ -171,6 +221,8 @@ Both should print `0`.
 - **Never destroyed:** the state bucket in `infra/bootstrap` (`prevent_destroy`). Removing it means losing all state history.
 - **Changes on rebuild:** all resource IDs and the NAT public IPs. Nothing in the code depends on hand-copied IDs.
 - **If your IP changed:** rerun the `echo ... > terraform.tfvars` line before `plan`.
+- **Why the extra first step:** the prod database has deletion protection, so `destroy` alone fails on it. Turning it off is a deliberate, visible change. The next `apply` turns it back on (the default is `true`).
+- **Rebuild time:** the databases take 10-20 minutes to create (prod Multi-AZ is the slowest).
 
 ## Cost
 
@@ -179,6 +231,8 @@ Both should print `0`.
 | State bucket | pennies per month |
 | 2 NAT gateways + 2 Elastic IPs | ~$0.11/hour (~$0.90 per 8-hour day, ~$2.60 per 24 hours) |
 | VPC, subnets, IGW, route tables, security groups, key pair | free |
+| RDS stage (single-AZ `db.t4g.micro`, 20 GB) | covered by the free tier (750 hours a month of one micro database) |
+| RDS prod (Multi-AZ `db.t4g.micro`, 20 GB) | not free tier: roughly twice a single database's hourly price, plus storage. Check Cost Explorer |
 
 A Budget alarm is set in the account. Set `single_nat_gateway = true` to halve the NAT cost.
 
@@ -259,7 +313,7 @@ blocked by Dependency-Check; the `bankapp` job on `main` passes every stage.
 | Remote state in S3 | Shared, durable, versioned, encrypted | Local state: lost with the laptop, no locking; Terraform Cloud |
 | Separate bootstrap project | Bucket must exist before `init` and survive every destroy | Shell script with the AWS CLI (team approach): simpler, no drift detection |
 | S3 native locking (`use_lockfile`) | No extra resource | DynamoDB lock table: the older, now deprecated method |
-| One file per concern, no modules yet | One VPC; easy to read | `modules/network`: worth it when building several VPCs |
+| One file per concern; a module only where something is built more than once (RDS) | One VPC is easy to read as files; two databases must stay identical except where I choose | `modules/network`: worth it when building several VPCs |
 | Hand-written resources | Understand and control every piece | `terraform-aws-modules/vpc`: faster, less learning |
 | Two AZs | Survives an AZ failure; ALB and RDS Multi-AZ need 2 | One AZ: cheaper, single point of failure |
 | `for_each` keyed by AZ letter | Stable addresses | `count`: positional, shifting indexes recreate resources |
@@ -286,6 +340,13 @@ blocked by Dependency-Check; the `bankapp` job on `main` passes every stage.
 | Exceptions expire in the tool itself (`until`, `expired_at`) | A forgotten exception stops working on its own | A spreadsheet of exceptions: relies on people remembering |
 | Swagger UI off in prod | Removes a vulnerable page and hides the API map from attackers | Remove SpringDoc completely: no docs page in dev either |
 | Test pipeline changes on a branch with a throwaway job | `main` never gets a broken Jenkinsfile | Multibranch pipeline: builds every branch automatically (planned with the webhook) |
+| Reusable RDS module called per environment | Stage and prod can only differ where I pass different inputs | Copy the resource twice: quicker, but the copies drift apart |
+| A separate database per environment | Stage testing can never touch prod data; separate secrets and firewalls | One server with two schemas: cheaper, but one password or mistake reaches both |
+| Prod Multi-AZ, stage single-AZ | Prod survives an AZ failure with automatic failover; stage doesn't need to | Multi-AZ for both: closer match, double the cost |
+| AWS makes and keeps the DB password (`manage_master_user_password`) | Password never in code or state; AWS can rotate it | `random_password` in Terraform: the password sits in the state file |
+| `require_secure_transport = 1` | The database refuses unencrypted connections, whatever the app does | Rely on the app's connection settings |
+| Deletion protection on prod only | Prod can't be deleted by accident, even by `terraform destroy`; stage stays easy to rebuild | `prevent_destroy` in Terraform: only stops Terraform, not the console or CLI |
+| Each app role reads only its own DB secret | A broken-into stage host can't get the prod password | One shared app role: simpler, no isolation |
 
 # Known risks and gaps
 
@@ -308,3 +369,8 @@ blocked by Dependency-Check; the `bankapp` job on `main` passes every stage.
 | Exceptions approved by me (solo project) | No second person | A team lead or security reviewer approves the PR |
 | `apk upgrade` makes image builds less reproducible | Patches arrive between builds | Pin the base image by digest and update it with Renovate; every build is scanned anyway |
 | `management.endpoint.health.show-details: always` in prod | Copied from the team's config | `when-authorized` (story 62) |
+| Database backups kept 1 day | The free plan refuses more (`FreeTierRestrictionError`) | 7-35 days on a paid plan, plus snapshots copied to a separate backup account |
+| No final snapshot when a database is deleted | Rebuilt daily with no real data | `skip_final_snapshot = false` in real prod |
+| Apps connect as the admin user for now | The DB-users Lambda isn't built yet | Separate least-privilege users per app, created by the Lambda |
+| Stage database is single-AZ | Cost | Multi-AZ, so stage tests failover the same way as prod |
+| Prod changes approved by me alone (solo project) | No second person | A second reviewer on the PR and plan; Terraform applied from a pipeline with approval |

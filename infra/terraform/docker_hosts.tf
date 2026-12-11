@@ -27,15 +27,22 @@ resource "aws_iam_role_policy_attachment" "app_ssm" {
 }
 
 # Read the Ansible server's public key and the Nexus pull-only login, nothing else
+# One policy per environment: each can read its OWN database secret only,
+# so a stage host can never read prod's database password.
 data "aws_iam_policy_document" "app" {
+  for_each = local.app_envs
+
   statement {
     actions   = ["ssm:GetParameter"]
     resources = [aws_ssm_parameter.ansible_public_key.arn]
   }
 
   statement {
-    actions   = ["secretsmanager:GetSecretValue"]
-    resources = [aws_secretsmanager_secret.nexus_puller.arn]
+    actions = ["secretsmanager:GetSecretValue"]
+    resources = [
+      aws_secretsmanager_secret.nexus_puller.arn,
+      module.db[each.key].secret_arn, # this environment's DB login only
+    ]
   }
 }
 
@@ -44,7 +51,7 @@ resource "aws_iam_role_policy" "app" {
 
   name   = "${var.project}-app-${each.key}-policy"
   role   = aws_iam_role.app[each.key].id
-  policy = data.aws_iam_policy_document.app.json
+  policy = data.aws_iam_policy_document.app[each.key].json
 }
 
 resource "aws_iam_instance_profile" "app" {
