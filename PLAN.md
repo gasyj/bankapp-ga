@@ -24,7 +24,7 @@ For every part: write in the README why it exists and one alternative I consider
 - [x] SonarQube (project, token, webhook and quality gate set up by script) (BANKAPPGA-20, PR #7)
 - [x] RDS MySQL for stage and prod: reusable module, prod Multi-AZ, deletion protection, AWS-managed passwords (BANKAPPGA-53)
 - [ ] Failover test with the app reconnecting (BANKAPPGA-53)
-- [ ] Flyway database migrations
+- [x] Flyway database migrations (run by the app at start-up; v1 applied on stage 11 Dec)
 - [ ] DB-users Lambda (`bankapp_app`, `bankapp_migrate`) with `time_sleep` for the IAM delay
 - [x] Secrets Manager; Jenkins reads its Nexus login, SonarQube token, deploy key and NVD key from Secrets Manager
 
@@ -39,7 +39,8 @@ For every part: write in the README why it exists and one alternative I consider
 ## Fri: deploy and rollback
 - [x] Staging and prod Docker hosts with separate IAM roles (proved 11 Dec: stage denied the prod DB secret, and blocked from the prod DB)
 - [ ] Prod Auto Scaling group behind ALB (more than one host); new hosts start last-good on boot
-- [ ] Ansible deploy by digest; health check; smoke test; last-good in SSM
+- [x] Ansible deploy by digest to stage, with health and database check (BANKAPPGA-14, 15; 11 Dec)
+- [ ] Deploy to prod; smoke test; last-good in SSM; Jenkins calls Ansible
 - [ ] Manual approval before prod
 - [ ] Automated rollback, including after a rebuild (keep last-good images safe)
 - [ ] Actuator lockdown (`/actuator/metrics` needs login) and Swagger off in prod (Swagger done in BANKAPPGA-44; Actuator still to do, story 62)
@@ -60,4 +61,5 @@ For every part: write in the README why it exists and one alternative I consider
 - **7 Dec 2026:** repo created and pushed; architecture diagram drafted (PR #1, BANKAPPGA-1).
 - **8 Dec 2026:** state bucket created and verified (PR #2, BANKAPPGA-3). Network built story by story (BANKAPPGA-4 to 10), one commit each; destroyed at end of day (68 resources).
 - **9 Dec 2026:** network rebuilt from code in 1m41s (68 resources), proving repeatability. PR #3 opened. README infrastructure section written. Admin IP had changed overnight: refreshed in `terraform.tfvars`.
+- **11 Dec 2026:** RDS MySQL for stage and prod from a reusable module, prod Multi-AZ, deletion protection; stage proved unable to read prod's secret or reach prod's DB (BANKAPPGA-53, PR #14). Secret scan made offline after a Maven Central rate limit failed two builds. First deploy: Ansible pulled release `1.0.0-20261211T225912Z-f43ca1e` by digest to stage, Flyway created the schema on MySQL, health and DB UP (BANKAPPGA-14, 15).
 - **10 Dec 2026:** SonarQube (PR #7) and Nexus (PR #8) built with hands-free setup. BankApp code and "build once" Dockerfile added (PR #9). Jenkins now clones the private repo with a read-only deploy key and runs the Jenkinsfile (BANKAPPGA-63, PR #10). Security gates added: secret scan, Dependency-Check, Trivy, with time-limited exceptions (BANKAPPGA-44, PR #11). The gates found real issues: Swagger UI's DOMPurify (CVSS 10; Swagger off in prod, exception EX-001 until 24 Dec) and 12 HIGH Alpine packages (fixed with `apk upgrade`). A demo branch with Text4Shell was blocked. `bankapp` job on `main` green.

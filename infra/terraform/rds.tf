@@ -32,3 +32,22 @@ module "db" {
 
   tags = { Env = each.key }
 }
+
+# Where each environment's database is, for the deploy playbook (BANKAPPGA-15).
+# The Docker hosts read these at deploy time, so nothing is copied by hand after a rebuild.
+# Plain String: an address and an ARN aren't secrets. The password stays in Secrets Manager.
+resource "aws_ssm_parameter" "db_endpoint" {
+  for_each = module.db
+
+  name  = "/${var.project}/${each.key}/db/endpoint"
+  type  = "String"
+  value = each.value.address
+}
+
+resource "aws_ssm_parameter" "db_secret_arn" {
+  for_each = module.db
+
+  name  = "/${var.project}/${each.key}/db/secret-arn"
+  type  = "String"
+  value = each.value.secret_arn
+}

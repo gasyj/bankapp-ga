@@ -1,0 +1,53 @@
+# BANKAPPGA-14: get the release image onto the Docker hosts.
+#
+# Jenkins already built, scanned and pushed the image (build once, BANKAPPGA-56),
+# so this playbook does NOT build anything. It pulls the exact image by digest.
+#
+# Run:  ansible-playbook playbooks/pull-image.yml -e target_env=stage -e image_ref=<deploy_reference from release.json>
+- name: Pull the release image by digest
+  hosts: "env_{{ target_env }}"
+  become: true
+  gather_facts: false
+
+  vars:
+    nexus_registry: 172.16.3.12:8082
+    puller_secret: bankapp/nexus/puller
+
+  tasks:
+    - name: Refuse anything that isn't a digest (no tags, no latest)
+      ansible.builtin.assert:
+        that:
+          - target_env in ['stage', 'prod']
+          - image_ref is match('^' ~ nexus_registry ~ '/bankapp/bankapp@sha256:[a-f0-9]{64}$')
+        fail_msg: "image_ref must be {{ nexus_registry }}/bankapp/bankapp@sha256:<64 hex>. Got: {{ image_ref | default('nothing') }}"
+      run_once: true
+
+    # The host reads the pull-only login with its own IAM role. It never passes through the Ansible server.
+    - name: Log in to Nexus with the pull-only login
+      ansible.builtin.shell: |
+        set -o pipefail
+        aws secretsmanager get-secret-value --region eu-north-1 --secret-id {{ puller_secret }} \
+          --query SecretString --output text \
+        | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d["username"]); print(d["password"])' \
+        | { read -r u; read -r p; printf '%s' "$p" | docker login -u "$u" --password-stdin {{ nexus_registry }}; }
+      no_log: true # never print the login, even with -vvv
+      changed_when: false
+
+    - name: Pull the image by digest
+      ansible.builtin.command: docker pull {{ image_ref }}
+      register: pull
+      changed_when: "'Downloaded newer image' in pull.stdout"
+
+    - name: Log out, so the login isn't left on disk
+      ansible.builtin.command: docker logout {{ nexus_registry }}
+      changed_when: false
+
+    - name: Check Docker holds exactly this digest
+      ansible.builtin.command: docker image inspect --format '{{ "{{" }}json .RepoDigests{{ "}}" }}' {{ image_ref }}
+      register: digests
+      changed_when: false
+      failed_when: image_ref not in (digests.stdout | from_json)
+
+    - name: Show what was pulled
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} has {{ image_ref }}"

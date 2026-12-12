@@ -26,15 +26,19 @@ resource "aws_iam_role_policy_attachment" "app_ssm" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
-# Read the Ansible server's public key and the Nexus pull-only login, nothing else
-# One policy per environment: each can read its OWN database secret only,
-# so a stage host can never read prod's database password.
+# What a Docker host may read: the Ansible server's public key, the Nexus pull-only login,
+# and its OWN environment's database details. One policy per environment,
+# so a stage host can never read prod's database address, ARN or password.
 data "aws_iam_policy_document" "app" {
   for_each = local.app_envs
 
   statement {
-    actions   = ["ssm:GetParameter"]
-    resources = [aws_ssm_parameter.ansible_public_key.arn]
+    actions = ["ssm:GetParameter"]
+    resources = [
+      aws_ssm_parameter.ansible_public_key.arn,
+      aws_ssm_parameter.db_endpoint[each.key].arn,   # this environment's DB address only
+      aws_ssm_parameter.db_secret_arn[each.key].arn, # and its secret's ARN
+    ]
   }
 
   statement {
