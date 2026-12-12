@@ -63,6 +63,36 @@ data "aws_iam_policy_document" "jenkins" {
       data.aws_secretsmanager_secret.nvd_api_key.arn,
     ]
   }
+
+  # BANKAPPGA-45: deploy through the Ansible server with SSM Run Command (no SSH key, no open port).
+  # Only the shell-script document, and only on the Ansible server itself.
+  statement {
+    actions = ["ssm:SendCommand"]
+    resources = [
+      aws_instance.ansible.arn,
+      "arn:aws:ssm:${var.aws_region}::document/AWS-RunShellScript",
+    ]
+  }
+
+  # Read the result of a command. AWS doesn't allow narrowing this one to certain commands.
+  statement {
+    actions   = ["ssm:GetCommandInvocation"]
+    resources = ["*"]
+  }
+
+  # Find the Ansible server, and read/update the last healthy release of each environment
+  statement {
+    actions = ["ssm:GetParameter"]
+    resources = concat(
+      [aws_ssm_parameter.ansible_instance_id.arn],
+      [for p in aws_ssm_parameter.last_good : p.arn],
+    )
+  }
+
+  statement {
+    actions   = ["ssm:PutParameter"]
+    resources = [for p in aws_ssm_parameter.last_good : p.arn]
+  }
 }
 
 resource "aws_iam_role_policy" "jenkins" {

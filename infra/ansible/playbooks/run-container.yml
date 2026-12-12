@@ -1,17 +1,37 @@
 # BANKAPPGA-15: run the BankApp container from the pulled image, connected to this environment's database.
+# BANKAPPGA-46: verify each deploy with smoke tests.
+# BANKAPPGA-45: if verification fails, roll back automatically to the last healthy release.
 #
 # The host reads its OWN database details with its own IAM role (stage can't read prod's),
 # and writes them straight to a root-only file. The password never comes back to the Ansible server.
+#
+# Rollback timeout: the app must be healthy within 30 x 10 s = 5 minutes, then pass the smoke tests.
+# Otherwise the last-good release is started again and verified the same way.
 #
 # Run:  ansible-playbook playbooks/run-container.yml -e target_env=stage -e image_ref=<deploy_reference>
 - name: Run the BankApp container
   hosts: "env_{{ target_env }}"
   become: true
   gather_facts: false
+  serial: 1                # one host at a time: a bad release can never take down every host
+  max_fail_percentage: 0   # stop at the first host that fails
 
   vars:
     app_port: 8080
     container_name: bankapp
+    smoke_results: "{{ playbook_dir }}/../smoke-results"   # on the Ansible server, picked up by Jenkins
+    history: /etc/bankapp/deploy-history.log
+    # Used for the deploy AND the rollback, so a restored container is never less locked down.
+    docker_run_args: >-
+      --name {{ container_name }}
+      --restart unless-stopped
+      -p {{ app_port }}:8080
+      --env-file /etc/bankapp/db.env
+      --read-only --tmpfs /tmp
+      --cap-drop ALL
+      --security-opt no-new-privileges
+      --memory 700m
+      --log-opt max-size=10m --log-opt max-file=3
 
   tasks:
     - name: Refuse anything that isn't a digest
@@ -40,10 +60,32 @@
         mv /etc/bankapp/db.env.new /etc/bankapp/db.env
       no_log: true # the script handles the password; never print it
 
-    - name: Remember what was running before (for rollback)
-      ansible.builtin.shell: |
-        {% raw %}docker inspect --format '{{.Config.Image}}' {% endraw %}{{ container_name }} > /etc/bankapp/previous-image 2>/dev/null || true
+    - name: Copy the smoke test to the host
+      ansible.builtin.copy:
+        src: ../files/smoke_test.py
+        dest: /usr/local/bin/bankapp-smoke-test
+        mode: "0755"
+
+    # Criterion 1 (45): the previous HEALTHY release is known before anything changes.
+    - name: Read the last healthy release on this host
+      ansible.builtin.command: cat /etc/bankapp/last-good
+      register: last_good_file
       changed_when: false
+      failed_when: false
+
+    - name: Record the deploy start
+      ansible.builtin.set_fact:
+        last_good: "{{ last_good_file.stdout | default('') | trim }}"
+        started: "{{ now(utc=true).strftime('%Y%m%dT%H%M%SZ') }}"
+
+    - name: Log the deploy start in the deploy history
+      ansible.builtin.shell: |
+        echo "$(date -u +%FT%TZ) STARTED  {{ image_ref }}  last-good={{ last_good or 'none' }}" >> {{ history }}
+      changed_when: false
+
+    - name: Show the rollback target
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: deploying {{ image_ref }}; if it fails, rollback target = {{ last_good or 'none (first deploy on this host)' }}"
 
     - name: Remove the old container
       ansible.builtin.command: docker rm -f {{ container_name }}
@@ -52,57 +94,138 @@
       failed_when: false
 
     - name: Start the new container (hardened)
-      ansible.builtin.command: >
-        docker run -d --name {{ container_name }}
-        --restart unless-stopped
-        -p {{ app_port }}:8080
-        --env-file /etc/bankapp/db.env
-        --read-only --tmpfs /tmp
-        --cap-drop ALL
-        --security-opt no-new-privileges
-        --memory 700m
-        --log-opt max-size=10m --log-opt max-file=3
-        {{ image_ref }}
+      ansible.builtin.command: "docker run -d {{ docker_run_args }} {{ image_ref }}"
 
-    - name: Wait for the app to report healthy, then check it
+    - name: Verify the new release, roll back if it fails
       block:
-        - name: Wait for /actuator/health to say UP (Flyway runs the migrations first)
+        - name: Wait for /actuator/health to say UP (max 5 minutes; Flyway runs the migrations first)
           ansible.builtin.uri:
             url: "http://localhost:{{ app_port }}/actuator/health"
-            return_content: true
           register: health
           until: health.status == 200 and health.json.status == 'UP'
           retries: 30
           delay: 10
 
-        - name: Check the app reached the database
+        - name: Run the smoke tests
+          ansible.builtin.command: >
+            /usr/local/bin/bankapp-smoke-test --env {{ target_env }}
+            --junit /tmp/smoke-{{ target_env }}-{{ started }}.xml
+          register: smoke
+          changed_when: false
+          failed_when: false
+
+        - name: Bring the smoke test results back for Jenkins
+          ansible.builtin.fetch:
+            src: /tmp/smoke-{{ target_env }}-{{ started }}.xml
+            dest: "{{ smoke_results }}/smoke-{{ target_env }}-{{ inventory_hostname }}.xml"
+            flat: true
+          failed_when: false
+
+        - name: Show the smoke test results
+          ansible.builtin.debug:
+            msg: "{{ smoke.stdout_lines }}"
+
+        - name: Fail the deploy if any smoke test failed
           ansible.builtin.assert:
-            that: health.json.components.db.status == 'UP'
-            fail_msg: "App is up but the database check isn't: {{ health.json.components.db | default('no db details') }}"
+            that: smoke.rc == 0
+            fail_msg: "Smoke tests failed on {{ inventory_hostname }}"
+
+        - name: Check the running container uses exactly this digest
+          ansible.builtin.shell: |
+            {% raw %}docker inspect --format '{{.Config.Image}}' {% endraw %}{{ container_name }}
+          register: running
+          changed_when: false
+          failed_when: running.stdout != image_ref
+
+        # Only now does this release become the rollback target for the next deploy.
+        - name: Mark this release as the last healthy one
+          ansible.builtin.copy:
+            dest: /etc/bankapp/last-good
+            content: "{{ image_ref }}\n"
+            mode: "0644"
+
+        - name: Record the deployed release
+          ansible.builtin.shell: |
+            echo "{{ image_ref }} deployed $(date -u +%FT%TZ)" > /etc/bankapp/current-release
+            echo "$(date -u +%FT%TZ) DEPLOYED {{ image_ref }}" >> {{ history }}
+          changed_when: true
+
       rescue:
-        - name: Show why it failed (last 50 log lines)
-          ansible.builtin.command: docker logs --tail 50 {{ container_name }}
+        - name: Log the failure in the deploy history
+          ansible.builtin.shell: |
+            echo "$(date -u +%FT%TZ) FAILED   {{ image_ref }}" >> {{ history }}
+          changed_when: false
+
+        - name: Show why it failed (last 30 log lines)
+          ansible.builtin.command: docker logs --tail 30 {{ container_name }}
           register: logs
           changed_when: false
           failed_when: false
 
-        - name: Print the logs and stop
+        - name: Print the failed release's logs
+          ansible.builtin.debug:
+            msg: "{{ (logs.stdout_lines + logs.stderr_lines)[-30:] }}"
+
+        - name: Stop here if there is nothing healthy to roll back to
           ansible.builtin.fail:
-            msg: "{{ logs.stdout_lines + logs.stderr_lines }}"
+            msg: "DEPLOY FAILED on {{ inventory_hostname }} and there is no healthy release to roll back to (first deploy on this host)."
+          when: not last_good
 
-    - name: Check the running container uses exactly this digest
-      ansible.builtin.shell: |
-        {% raw %}docker inspect --format '{{.Config.Image}}' {% endraw %}{{ container_name }}
-      register: running
+        - name: "ROLLBACK: start the last healthy release again"
+          ansible.builtin.shell: |
+            docker rm -f {{ container_name }}
+            docker run -d {{ docker_run_args }} {{ last_good }}
+
+        - name: "ROLLBACK: wait for the restored release to be healthy (max 5 minutes)"
+          ansible.builtin.uri:
+            url: "http://localhost:{{ app_port }}/actuator/health"
+          register: rb_health
+          until: rb_health.status == 200 and rb_health.json.status == 'UP'
+          retries: 30
+          delay: 10
+
+        - name: "ROLLBACK: smoke test the restored release"
+          ansible.builtin.command: >
+            /usr/local/bin/bankapp-smoke-test --env {{ target_env }}
+            --junit /tmp/smoke-{{ target_env }}-{{ started }}-rollback.xml
+          register: rb_smoke
+          changed_when: false
+          failed_when: false
+
+        - name: "ROLLBACK: bring the restored release's smoke results back for Jenkins"
+          ansible.builtin.fetch:
+            src: /tmp/smoke-{{ target_env }}-{{ started }}-rollback.xml
+            dest: "{{ smoke_results }}/smoke-{{ target_env }}-{{ inventory_hostname }}-rollback.xml"
+            flat: true
+          failed_when: false
+
+        - name: "ROLLBACK: show the restored release's smoke results"
+          ansible.builtin.debug:
+            msg: "{{ rb_smoke.stdout_lines }}"
+
+        - name: "ROLLBACK: the restored release must pass the smoke tests"
+          ansible.builtin.assert:
+            that: rb_smoke.rc == 0
+            fail_msg: "ROLLBACK FAILED on {{ inventory_hostname }}: the restored release {{ last_good }} did not pass the smoke tests"
+
+        - name: Log the rollback in the deploy history
+          ansible.builtin.shell: |
+            echo "{{ last_good }} deployed $(date -u +%FT%TZ) (rollback)" > /etc/bankapp/current-release
+            echo "$(date -u +%FT%TZ) ROLLED_BACK to {{ last_good }}  (failed: {{ image_ref }})" >> {{ history }}
+          changed_when: true
+
+        # The deploy still FAILS: a rollback means the new release didn't make it.
+        - name: Report the rollback and fail the deploy
+          ansible.builtin.fail:
+            msg: "ROLLED BACK on {{ inventory_hostname }}: {{ image_ref }} failed verification; restored {{ last_good }}, which is healthy and passed the smoke tests."
+
+    - name: Show the deploy history on this host
+      ansible.builtin.command: tail -5 {{ history }}
+      register: hist
       changed_when: false
-      failed_when: running.stdout != image_ref
-
-    - name: Record the deployed release on the host
-      ansible.builtin.copy:
-        dest: /etc/bankapp/current-release
-        content: "{{ image_ref }} deployed {{ now(utc=true).strftime('%Y-%m-%dT%H:%M:%SZ') }}\n"
-        mode: "0644"
 
     - name: Done
       ansible.builtin.debug:
-        msg: "{{ inventory_hostname }} ({{ target_env }}) runs {{ image_ref }}, health UP, database UP"
+        msg:
+          - "{{ inventory_hostname }} ({{ target_env }}) runs {{ image_ref }}: health UP, smoke tests passed"
+          - "{{ hist.stdout_lines }}"
