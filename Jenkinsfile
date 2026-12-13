@@ -1,12 +1,14 @@
-// BankApp CI/CD pipeline (BANKAPPGA-63 / 44 / 56).
+// BankApp CI/CD pipeline (BANKAPPGA-63 / 44 / 56 / 45 / 46).
 // Jenkins clones this repo with a read-only deploy key, then:
 //   Checkout -> Secret scan -> Build and test -> SonarQube analysis -> Quality gate
 //   -> Dependency-Check (libraries) -> Docker build -> Trivy (image) -> Publish release
+//   -> Deploy to stage -> Approve prod (main only) -> Deploy to prod (main only)
 // Each security gate stops the build on a High or Critical vulnerability.
 // Gates and exceptions: app/security/SECURITY-EXCEPTIONS.md
 // Only a build that passes every gate is published to Nexus, with a unique release ID,
 // its image digest and a release.json that says exactly what's in it.
-// Next steps will add: deploy by digest.
+// Deploys go by digest through the Ansible server (SSM); each is smoke-tested and
+// rolls back automatically to the last healthy release if it fails.
 
 pipeline {
     agent any
@@ -15,7 +17,7 @@ pipeline {
         timestamps()                                    // time on every log line
         disableConcurrentBuilds()                       // one build at a time
         buildDiscarder(logRotator(numToKeepStr: '20'))  // keep the last 20 builds
-        timeout(time: 60, unit: 'MINUTES')              // never hang forever (first NVD download each day is slow)
+        timeout(time: 90, unit: 'MINUTES')              // never hang forever (first NVD download each day + prod approval wait)
     }
 
     stages {
@@ -199,12 +201,78 @@ pipeline {
                         '''
                     }
                 }
-                echo "Published release ${env.RELEASE_ID}"
+                script {
+                    // Every deploy uses the digest, never a tag (BANKAPPGA-56)
+                    env.DEPLOY_REF = sh(returnStdout: true, script: 'jq -r .image.deploy_reference release.json').trim()
+                }
+                echo "Published release ${env.RELEASE_ID} (${env.DEPLOY_REF})"
             }
             post {
                 success {
                     // Also kept in Jenkins; fingerprint lets Jenkins track this exact file
                     archiveArtifacts artifacts: 'release.json', fingerprint: true
+                }
+            }
+        }
+
+        stage('Deploy to stage') {
+            // BANKAPPGA-14/15/45/46: Ansible pulls the digest, runs it, smoke-tests it,
+            // and rolls back to the last healthy release if anything fails. Any branch can go to stage.
+            steps {
+                sh 'bash infra/jenkins/deploy-via-ansible.sh stage "$DEPLOY_REF"'
+            }
+            post {
+                always {
+                    junit allowEmptyResults: true, testResults: 'smoke-results/*.xml'   // smoke tests on the Test Result page
+                    archiveArtifacts artifacts: 'deployment-stage.json, rollback-stage.txt', allowEmptyArchive: true
+                }
+                failure {
+                    script {
+                        if (fileExists('rollback-stage.txt')) {
+                            currentBuild.description = 'ROLLED BACK on stage: ' + readFile('rollback-stage.txt').trim()
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Approve prod') {
+            // Only main can go to prod, and only after a person approves.
+            // No answer within 30 minutes = build aborted, prod untouched.
+            when { expression { env.GIT_BRANCH == 'origin/main' } }
+            steps {
+                timeout(time: 30, unit: 'MINUTES') {
+                    script {
+                        def answer = input(
+                            message: "Deploy ${env.RELEASE_ID} to PROD? It passed every gate, and stage passed health and smoke tests.",
+                            ok: 'Deploy to prod', submitter: 'admin', submitterParameter: 'APPROVER')
+                        env.APPROVER = (answer instanceof Map) ? answer['APPROVER'] : answer.toString()
+                    }
+                }
+                echo "Prod deploy approved by ${env.APPROVER}"
+            }
+        }
+
+        stage('Deploy to prod') {
+            // The SAME digest that was verified on stage. Prod hosts are deployed one at a time.
+            when { expression { env.GIT_BRANCH == 'origin/main' } }
+            steps {
+                sh 'bash infra/jenkins/deploy-via-ansible.sh prod "$DEPLOY_REF"'
+            }
+            post {
+                always {
+                    junit allowEmptyResults: true, testResults: 'smoke-results/*.xml'
+                    archiveArtifacts artifacts: 'deployment-prod.json, rollback-prod.txt', allowEmptyArchive: true
+                }
+                success {
+                    script { currentBuild.description = "In prod: ${env.RELEASE_ID} (approved by ${env.APPROVER})" }
+                }
+                failure {
+                    script {
+                        if (fileExists('rollback-prod.txt')) {
+                            currentBuild.description = 'ROLLED BACK on prod: ' + readFile('rollback-prod.txt').trim()
+                        }
+                    }
                 }
             }
         }

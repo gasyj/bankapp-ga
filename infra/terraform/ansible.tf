@@ -114,3 +114,24 @@ resource "aws_instance" "ansible" {
     ignore_changes = [ami] # don't rebuild every time AWS releases a new image
   }
 }
+
+# BANKAPPGA-45: lets Jenkins find the Ansible server to send deploy commands to it.
+resource "aws_ssm_parameter" "ansible_instance_id" {
+  name  = "/${var.project}/ansible/instance-id"
+  type  = "String"
+  value = aws_instance.ansible.id
+}
+
+# The last release that passed verification in each environment. Jenkins updates it after
+# each successful deploy. Terraform only creates it ("none"), then leaves the value alone.
+resource "aws_ssm_parameter" "last_good" {
+  for_each = local.app_envs
+
+  name  = "/${var.project}/${each.key}/last-good"
+  type  = "String"
+  value = "none"
+
+  lifecycle {
+    ignore_changes = [value] # Jenkins owns the value after creation
+  }
+}
