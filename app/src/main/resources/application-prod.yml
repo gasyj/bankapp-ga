@@ -34,4 +34,7 @@ management:
       show-details: always
 
 server:
+  # DEMO ONLY (BANKAPPGA-45 Run B): wrong port on purpose, so the release passes every gate
+  # but fails the health check after deploy and gets rolled back. Never merge this branch.
+  port: 9090
   forward-headers-strategy: framework
