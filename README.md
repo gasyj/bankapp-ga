@@ -20,7 +20,7 @@ An individual rebuild of the BankApp platform: a Java Spring Boot banking app de
 | Nexus: Maven and Docker repositories | Done (BANKAPPGA-21, PR #8) |
 | BankApp code and non-root Dockerfile | Done (BANKAPPGA-13, PR #9) |
 | Pipeline security gates: secrets, Dependency-Check, Trivy | Done (BANKAPPGA-44, PR #11) |
-| RDS MySQL for stage and prod (reusable module, prod Multi-AZ) | Built (BANKAPPGA-53); failover test with the app to come |
+| RDS MySQL for stage and prod (reusable module, prod Multi-AZ) | Done (BANKAPPGA-22, 52, 53); failover tested 14 Dec; restore not yet practised |
 | Ansible deploy by digest: pull image (BANKAPPGA-14), run container (BANKAPPGA-15) | Done (PR #16; run by Jenkins since PR #17) |
 | Jenkins deploys to stage, approval, same release to prod (BANKAPPGA-37) | Done (PR #17); webhook and HTTPS on the domain still to do |
 | Smoke tests after every deploy (BANKAPPGA-46) and automatic rollback (BANKAPPGA-45) | Done and demonstrated 13 Dec (PR #17) |
@@ -161,7 +161,7 @@ Explicit `depends_on`: Elastic IPs and NAT gateways depend on the internet gatew
 | A release only becomes the rollback target after it passes health and smoke tests | `run-container.yml` |
 | Prod database can't be deleted by accident | `rds.tf` (deletion protection) |
 
-## Databases (BANKAPPGA-53)
+## Databases (BANKAPPGA-22, 52, 53)
 
 One reusable module, `modules/rds/`, called once per environment from `rds.tf`:
 
@@ -200,6 +200,52 @@ stage reaching the server even if the password leaked.
 On a team, a second person would approve the PR and the plan. Running Terraform from a pipeline with a manual
 approval step (and no one applying from a laptop) is the next improvement.
 
+### Failover and recovery (BANKAPPGA-22, 53)
+
+**Deployment mode:** prod is a **Multi-AZ DB instance**: one standby in the other AZ, kept in sync, which takes
+over if the main copy fails. It does **not** serve reads. That gives availability, not read scaling, which would
+need read replicas.
+
+**Failover test** (14 Dec 2026): `aws rds reboot-db-instance --db-instance-identifier bankapp-prod-db --force-failover`.
+
+| | Result |
+|---|---|
+| Main copy | moved from `eu-north-1b` to `eu-north-1a` |
+| App health on a prod host | stopped answering at 15:06:51, UP again at 15:07:14 (about 23 s), with no one touching the app |
+| Smoke tests after the failover | 8/8 passed, including writes |
+
+The app reconnects because it uses the RDS endpoint **name**: AWS points that name at the new main copy, and the
+connection pool opens new connections. During the switch, requests hang instead of failing fast; a shorter
+HikariCP connection timeout would give users a quick error instead.
+
+**Recovery objectives** (RPO: how much data I can lose; RTO: how long until it works again):
+
+| What goes wrong | How it's recovered | RPO | RTO |
+|---|---|---|---|
+| Main DB server or its AZ fails | Multi-AZ failover, automatic | 0 (the standby is kept in sync) | 1-2 min (23 s measured) |
+| Data deleted or corrupted (a bad release, a wrong `DELETE`) | Point-in-time restore to a new instance (below). Multi-AZ doesn't help: it copies the mistake to the standby | about 5 min (transaction logs are saved every 5 min) | about 30-60 min |
+| The whole region fails | Not covered: the account can only use eu-north-1 | - | - |
+
+Backups are kept 1 day on the free plan, so a mistake has to be noticed within a day. Real prod would keep 7-35
+days and copy snapshots to a separate backup account.
+
+**Restore procedure** (point in time; **not yet practised**):
+
+1. Find how far back I can go: `aws rds describe-db-instances --db-instance-identifier bankapp-prod-db --query 'DBInstances[0].LatestRestorableTime'`.
+2. Restore to a **new** instance just before the mistake (a restore never overwrites the original):
+   ```bash
+   aws rds restore-db-instance-to-point-in-time \
+     --source-db-instance-identifier bankapp-prod-db --target-db-instance-identifier bankapp-prod-db-restored \
+     --restore-time <UTC time before the mistake> --db-subnet-group-name bankapp-prod-db-subnets \
+     --db-parameter-group-name bankapp-prod-db-mysql84 --vpc-security-group-ids <db-prod security group> \
+     --multi-az --manage-master-user-password --profile default --region eu-north-1
+   ```
+3. Check the data on the restored instance, then point the app at it: update `/bankapp/prod/db/endpoint` and
+   `/bankapp/prod/db/secret-arn`, give the prod app role access to the new secret, and redeploy the current release.
+4. Bring the restored instance under Terraform (import it, or rename it to replace the old one), then delete the old one.
+
+Steps 3 and 4 touch Terraform-managed settings, which is why the restore needs practice on stage before I'd trust it in prod.
+
 ## Deploying with Ansible (BANKAPPGA-14, 15)
 
 Jenkins runs these playbooks for every release (see the next section). To run one by hand, from `infra/ansible` on the Ansible server:
@@ -223,9 +269,6 @@ Building it again on each host would run an image that was never scanned.
 **Tested 11 Dec 2026 on stage** (release `1.0.0-20261211T225912Z-f43ca1e`): `failed=0`; the container runs
 `@sha256:0773f3de…` as uid 10001 with a read-only filesystem, all capabilities dropped and `no-new-privileges`;
 `db.env` is `root:root 600`; Flyway applied migration v1 on MySQL 8.4 over TLS; health shows `db: MySQL, UP`.
-
-**Still to do:** a controlled failover test (`aws rds reboot-db-instance --force-failover`) showing the app
-reconnects.
 
 ## Deploy pipeline, smoke tests and rollback (BANKAPPGA-37, 45, 46)
 

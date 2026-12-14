@@ -23,7 +23,8 @@ For every part: write in the README why it exists and one alternative I consider
 - [x] Nexus (Maven + Docker repos, "allow once" write policy, setup script, daily data snapshots) (BANKAPPGA-21, PR #8)
 - [x] SonarQube (project, token, webhook and quality gate set up by script) (BANKAPPGA-20, PR #7)
 - [x] RDS MySQL for stage and prod: reusable module, prod Multi-AZ, deletion protection, AWS-managed passwords (BANKAPPGA-53)
-- [ ] Failover test with the app reconnecting (BANKAPPGA-53)
+- [x] Failover test with the app reconnecting (BANKAPPGA-22, 53; 14 Dec: 1b to 1a, app back in about 23 s)
+- [ ] Practise a point-in-time restore on stage
 - [x] Flyway database migrations (run by the app at start-up; v1 applied on stage 11 Dec)
 - [ ] DB-users Lambda (`bankapp_app`, `bankapp_migrate`) with `time_sleep` for the IAM delay
 - [x] Secrets Manager; Jenkins reads its Nexus login, SonarQube token, deploy key and NVD key from Secrets Manager
@@ -65,4 +66,5 @@ For every part: write in the README why it exists and one alternative I consider
 - **11 Dec 2026:** RDS MySQL for stage and prod from a reusable module, prod Multi-AZ, deletion protection; stage proved unable to read prod's secret or reach prod's DB (BANKAPPGA-53, PR #14). Secret scan made offline after a Maven Central rate limit failed two builds. First deploy: Ansible pulled release `1.0.0-20261211T225912Z-f43ca1e` by digest to stage, Flyway created the schema on MySQL, health and DB UP (BANKAPPGA-14, 15).
 - **12 Dec 2026:** Jenkins now deploys through Ansible via SSM Run Command, with smoke tests and automatic rollback (BANKAPPGA-45, 46, PR #17). Branch build: stage deployed, 8/8 smoke tests, prod stages skipped. Destroyed at end of day (128 resources).
 - **13 Dec 2026:** Run A: release `1.0.0-20261213T214950Z-d21f8bd` to stage, approved, same digest to both prod hosts one at a time (BANKAPPGA-37). Run B: a broken release (wrong port, demo branch) failed stage health and was rolled back in 26 s; prod untouched. Destroyed at end of day.
+- **14 Dec 2026:** README for 45/46 merged (PR #18); team story references fixed (PR #19). Docker Compose for local MySQL tested (BANKAPPGA-43). Docker restart test on stage: app back in 23 s (BANKAPPGA-16). Forced RDS failover on prod: app back in about 23 s, smoke tests 8/8 (BANKAPPGA-22, 53).
 - **10 Dec 2026:** SonarQube (PR #7) and Nexus (PR #8) built with hands-free setup. BankApp code and "build once" Dockerfile added (PR #9). Jenkins now clones the private repo with a read-only deploy key and runs the Jenkinsfile (BANKAPPGA-63, PR #10). Security gates added: secret scan, Dependency-Check, Trivy, with time-limited exceptions (BANKAPPGA-44, PR #11). The gates found real issues: Swagger UI's DOMPurify (CVSS 10; Swagger off in prod, exception EX-001 until 24 Dec) and 12 HIGH Alpine packages (fixed with `apk upgrade`). A demo branch with Text4Shell was blocked. `bankapp` job on `main` green.
