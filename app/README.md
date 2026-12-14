@@ -34,3 +34,24 @@ The Dockerfile, pipeline, infrastructure and deployment are my own work (see the
 
 In `prod` the database login comes from environment variables (`DB_URL`, `DB_USERNAME`,
 `DB_PASSWORD`), never from files in Git.
+
+## Run locally with MySQL (BANKAPPGA-43)
+
+`docker-compose.yml` runs the app with the `prod` profile against MySQL 8.4.11 (the same version as RDS),
+so you can test the real database setup on your laptop.
+
+```bash
+cp .env.example .env         # then edit .env and set your own passwords
+./mvnw package               # the Dockerfile packages this jar
+docker compose up --build    # MySQL first; the app starts when MySQL is healthy
+```
+
+How the passwords stay safe:
+- **`.env` is git-ignored.** Only `.env.example` is committed, and it has placeholder values.
+- **Compose refuses to start without `.env`** (`${VAR:?}`), so MySQL can't start with an empty password.
+- **`.dockerignore` allows only the jar into the image**, so `.env` can never be copied into it.
+- **The ports are bound to `127.0.0.1`**, so only your laptop can reach MySQL and the app.
+- **The secret scan in Jenkins** fails the build if a real password is committed by mistake.
+
+Stop with `docker compose down`. Add `-v` to delete the database volume too.
+Stage and prod don't use Compose: their passwords come from AWS Secrets Manager at deploy time.

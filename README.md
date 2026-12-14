@@ -409,6 +409,7 @@ blocked by Dependency-Check; the `bankapp` job on `main` passes every stage.
 | Thresholds: CVSS ≥ 7 / HIGH and CRITICAL with a fix | Blocks serious issues without blocking on things nobody can fix yet | Fail on everything: safest, but releases stop for unfixable findings |
 | Exceptions expire in the tool itself (`until`, `expired_at`) | A forgotten exception stops working on its own | A spreadsheet of exceptions: relies on people remembering |
 | Swagger UI off in prod | Removes a vulnerable page and hides the API map from attackers | Remove SpringDoc completely: no docs page in dev either |
+| Docker Compose with MySQL for local runs, passwords from a git-ignored `.env` (BANKAPPGA-43) | Tests the real `prod` profile, MySQL 8.4.11 and container hardening on a laptop, with no passwords in Git | H2 in memory only: simpler, but MySQL-only problems show up first on stage |
 | Test pipeline changes on a branch with a throwaway job | `main` never gets a broken Jenkinsfile | Multibranch pipeline: builds every branch automatically (planned with the webhook) |
 | Reusable RDS module called per environment | Stage and prod can only differ where I pass different inputs | Copy the resource twice: quicker, but the copies drift apart |
 | A separate database per environment | Stage testing can never touch prod data; separate secrets and firewalls | One server with two schemas: cheaper, but one password or mistake reaches both |
