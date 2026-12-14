@@ -20,7 +20,7 @@ spring:
     user: ${FLYWAY_USERNAME:${DB_USERNAME}}
     password: ${FLYWAY_PASSWORD:${DB_PASSWORD}}
 
-# BANKAPPGA-44 / 62: no API docs in prod. Swagger UI bundles a vulnerable DOMPurify
+# BANKAPPGA-44: no API docs in prod. Swagger UI bundles a vulnerable DOMPurify
 # (CVE-2026-144292, exception EX-001), and the docs also show attackers every endpoint.
 springdoc:
   api-docs:
