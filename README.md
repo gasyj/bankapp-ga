@@ -21,8 +21,10 @@ An individual rebuild of the BankApp platform: a Java Spring Boot banking app de
 | BankApp code and non-root Dockerfile | Done (BANKAPPGA-13, PR #9) |
 | Pipeline security gates: secrets, Dependency-Check, Trivy | Done (BANKAPPGA-44, PR #11) |
 | RDS MySQL for stage and prod (reusable module, prod Multi-AZ) | Built (BANKAPPGA-53); failover test with the app to come |
-| Ansible deploy by digest: pull image (BANKAPPGA-14), run container (BANKAPPGA-15) | Stage done and tested; prod, Jenkins trigger and rollback to come |
-| Rollback, ALB, DNS, monitoring | Planned (see PLAN.md) |
+| Ansible deploy by digest: pull image (BANKAPPGA-14), run container (BANKAPPGA-15) | Done (PR #16; run by Jenkins since PR #17) |
+| Jenkins deploys to stage, approval, same release to prod (BANKAPPGA-37) | Done (PR #17); webhook and HTTPS on the domain still to do |
+| Smoke tests after every deploy (BANKAPPGA-46) and automatic rollback (BANKAPPGA-45) | Done and demonstrated 13 Dec (PR #17) |
+| ALB, DNS, monitoring | Planned (see PLAN.md) |
 
 ## Repository layout
 
@@ -154,6 +156,9 @@ Explicit `depends_on`: Elastic IPs and NAT gateways depend on the internet gatew
 | Databases private, encrypted, TLS-only | `modules/rds/main.tf` |
 | Database passwords made and kept by AWS, never in code or state | `modules/rds/main.tf` (`manage_master_user_password`) |
 | Each environment's hosts can read only their own database secret | `docker_hosts.tf` |
+| Jenkins can send SSM commands to the Ansible server only (no SSH key in Jenkins) | `jenkins.tf` |
+| Only `main` can deploy to prod, and only after an admin approves (30-minute timeout) | `Jenkinsfile` |
+| A release only becomes the rollback target after it passes health and smoke tests | `run-container.yml` |
 | Prod database can't be deleted by accident | `rds.tf` (deletion protection) |
 
 ## Databases (BANKAPPGA-53)
@@ -197,7 +202,7 @@ approval step (and no one applying from a laptop) is the next improvement.
 
 ## Deploying with Ansible (BANKAPPGA-14, 15)
 
-From `infra/ansible` on the Ansible server:
+Jenkins runs these playbooks for every release (see the next section). To run one by hand, from `infra/ansible` on the Ansible server:
 
 ```bash
 ansible-playbook playbooks/deploy.yml -e target_env=stage -e image_ref=<image.deploy_reference from release.json>
@@ -206,7 +211,7 @@ ansible-playbook playbooks/deploy.yml -e target_env=stage -e image_ref=<image.de
 | Playbook | What it does |
 |---|---|
 | `pull-image.yml` (14) | Refuses anything that isn't a digest; the host logs in to Nexus with the pull-only login, pulls by digest, logs out, and checks Docker holds that digest |
-| `run-container.yml` (15) | The host reads its own DB address and secret (SSM + Secrets Manager) and writes `/etc/bankapp/db.env` (root, 600); saves the previous image for rollback; starts the container hardened; waits for health UP and checks the database is UP; checks the running digest; writes `/etc/bankapp/current-release` |
+| `run-container.yml` (15, 45, 46) | The host reads its own DB address and secret (SSM + Secrets Manager) and writes `/etc/bankapp/db.env` (root, 600); starts the container hardened; waits for health UP; runs the smoke test; checks the running digest; records `/etc/bankapp/last-good`. If any check fails, it rolls back (see below) |
 | `deploy.yml` | Runs both |
 
 Hosts are found by the dynamic inventory (`env_stage`, `env_prod` from the `Env` tag), so nothing is hand-copied after a rebuild.
@@ -220,7 +225,44 @@ Building it again on each host would run an image that was never scanned.
 `db.env` is `root:root 600`; Flyway applied migration v1 on MySQL 8.4 over TLS; health shows `db: MySQL, UP`.
 
 **Still to do:** a controlled failover test (`aws rds reboot-db-instance --force-failover`) showing the app
-reconnects, once the app is deployed.
+reconnects.
+
+## Deploy pipeline, smoke tests and rollback (BANKAPPGA-37, 45, 46)
+
+```
+Publish release -> Deploy to stage -> Approve prod (main only) -> Deploy to prod
+                        |                                            |
+        infra/jenkins/deploy-via-ansible.sh <env> <deploy_reference>
+          packs infra/ansible from this build's commit, sends it to the Ansible server with SSM Run Command,
+          runs deploy.yml there, then reads back the result and the smoke-test XML
+```
+
+- **Deploy to stage** runs on every build. **Approve prod** and **Deploy to prod** run only on `main`:
+  admin approves within 30 minutes, or the build stops and prod isn't touched.
+- **Same release everywhere:** both deploys use `image.deploy_reference` from `release.json` (a digest).
+- **One host at a time:** `serial: 1` and `max_fail_percentage: 0`. If the first prod host fails, the second is never touched.
+- **Records:** `deployment-<env>.json` (release, commit, digest, result, previous last-good, approver, SSM command ID)
+  archived in Jenkins; `/etc/bankapp/deploy-history.log` on each host; `/bankapp/<env>/last-good` in SSM.
+
+**Smoke test** (`infra/ansible/files/smoke_test.py`, Python standard library only), run on each host after the deploy:
+health and database UP, create a synthetic customer, open two accounts, deposit, transfer, an overdraft refused
+with 422, the statement, then empty and close the accounts. The customer's email ends in `@smoke.invalid`, so
+it can never be real. Results go to Jenkins as JUnit (the `smoke` package on the Tests page).
+
+**Rollback** (`block` / `rescue` in `run-container.yml`): if health isn't UP within 5 minutes or a smoke test
+fails, Ansible logs the app's last lines, starts `/etc/bankapp/last-good` again, smoke-tests it, and fails the
+build with "ROLLED BACK on <host>". `last-good` is written only after a release passes, so a broken release can
+never become the rollback target. If the restored release also fails, the build says "ROLLBACK FAILED".
+
+**Tested:**
+
+| Run | What happened |
+|---|---|
+| Branch build, 12 Dec | Gates, then stage deploy with 8/8 smoke tests; Approve prod and Deploy to prod **skipped** (not `main`) |
+| Run A, 13 Dec (`bankapp` #1) | Release `1.0.0-20261213T214950Z-d21f8bd` to stage, approved by admin, then the **same digest** `sha256:56d7192b…` to both prod hosts, one after the other (host 2 started at 22:18:07, after host 1 passed at 22:18:03) |
+| Run B, 13 Dec (demo branch, never merged) | `server.port: 9090` in the prod config passed every gate but failed health on stage. FAILED after 5 min 19 s, ROLLED_BACK to `56d7192b…` 26 s later with 8/8 smoke tests; `last-good` unchanged; prod untouched |
+
+Run B used a branch so that a broken release never went into `main`. The rollback code is the same in both jobs.
 
 
 ## Destroy procedure (end of every working day)
@@ -307,7 +349,8 @@ After a rebuild Jenkins comes back with no manual steps:
 
 ```
 Checkout -> Secret scan -> Build and test -> SonarQube analysis -> Quality gate
-         -> Dependency-Check -> Docker build -> Trivy image scan
+         -> Dependency-Check -> Docker build -> Trivy image scan -> Publish release
+         -> Deploy to stage -> Approve prod -> Deploy to prod      (the last two on main only)
 ```
 
 | Stage | Fails the build when |
@@ -317,6 +360,8 @@ Checkout -> Secret scan -> Build and test -> SonarQube analysis -> Quality gate
 | Quality gate (SonarQube) | New code fails "Sonar way" (new issues, unreviewed hotspots, coverage, duplication) |
 | Dependency-Check | A library has a vulnerability with CVSS 7 or more |
 | Trivy image scan | The image has a fixable HIGH or CRITICAL vulnerability |
+| Deploy to stage / prod | Health isn't UP in 5 minutes or a smoke test fails (the host is rolled back first) |
+| Approve prod | Nobody approves within 30 minutes, or someone clicks Abort |
 
 The Dependency-Check and Trivy reports and the test results are saved on every build, pass or fail.
 Approved exceptions are time-limited and expire on their own: see
@@ -377,6 +422,14 @@ blocked by Dependency-Check; the `bankapp` job on `main` passes every stage.
 | DB address in SSM Parameter Store, written by Terraform | Survives the nightly rebuild with no hand-copying | Pass it as an Ansible variable: must be updated after every rebuild |
 | `command` module for Docker instead of `community.docker` | No extra collection; each command reads plainly | `community.docker.docker_container`: idempotent, more features |
 | Container hardening (`--read-only`, `--cap-drop ALL`, `no-new-privileges`, memory limit) | Limits what an attacker can do inside a broken-into app | Defaults: writable filesystem and Docker's default capabilities |
+| Jenkins runs Ansible through SSM Run Command | No SSH key in Jenkins, no port 22 between them; IAM limits it to the Ansible server; every command logged | SSH Agent plugin with a key in Jenkins: live log, but a key to store and rotate |
+| Playbooks sent from the build's own checkout | The deploy always uses the playbooks from the commit being released | Keep a copy on the Ansible server: drifts from Git |
+| Manual approval before prod, `main` only, 30-minute timeout | A person checks stage before prod; a forgotten build can't deploy later | Continuous deployment: needs stronger tests and monitoring first |
+| Smoke test on each host with synthetic data | Tests real banking actions where the app runs; nothing to install; no real data touched | Postman/Newman from Jenkins: more features, but Jenkins can't reach the hosts and needs more tools |
+| Rollback inside Ansible (`block` / `rescue`) | The check and the rollback happen on the host in one run | A separate Jenkins rollback stage: logic split across two tools |
+| Roll back to `last-good`, written only after a release passes | The rollback target is always a release that worked | "Previous image": could itself be broken |
+| `serial: 1` with `max_fail_percentage: 0` | One prod host keeps serving; a failure stops before the second host | All hosts at once: faster, but a bad release hits everything |
+| Rollback demonstrated with a broken config, not a broken migration | Rollback can't undo database changes | Backward-compatible migrations (expand, then contract) and backups |
 
 # Known risks and gaps
 
@@ -404,7 +457,12 @@ blocked by Dependency-Check; the `bankapp` job on `main` passes every stage.
 | Apps connect as the admin user for now | The DB-users Lambda isn't built yet | Separate least-privilege users per app, created by the Lambda |
 | Stage database is single-AZ | Cost | Multi-AZ, so stage tests failover the same way as prod |
 | Prod changes approved by me alone (solo project) | No second person | A second reviewer on the PR and plan; Terraform applied from a pipeline with approval |
-| Deploys run by hand from the Ansible server; playbooks copied there by me | Jenkins trigger not built yet | Jenkins calls Ansible with the release's `deploy_reference` after the gates |
+| App has no authentication (no Spring Security): anyone who reaches it can use the API | Team's app code had none | Spring Security with OAuth2/OIDC |
+| A failed release is detected after up to 5 minutes, and stage is down until the rollback | The old container is removed before the new one starts | Blue/green: start the new one alongside and switch only when healthy |
+| Prod rollback not demonstrated (prod only gets releases that passed stage) | Would need a fake prod-only failure | A failure drill on prod, e.g. block the prod database for one deploy |
+| Branch builds deploy to stage and replace its release | One stage environment | Branch builds stop after publish, or use short-lived environments |
+| SSM returns the Ansible log only at the end, and cuts output at about 24,000 characters | Limit of SSM Run Command output | Send command output to CloudWatch Logs or S3 |
+| A new host has no `last-good`, so it can't roll back; `last-good` resets after a rebuild | Hosts and SSM parameters are rebuilt nightly | Seed `last-good` from SSM at boot; keep releases outside the nightly destroy |
 | A few seconds' downtime per deploy (old container removed, then new one started) | One host per environment | Rolling or blue/green deploy behind the ALB |
 | App connects to RDS with `sslMode=REQUIRED` (encrypted, server certificate not checked) | Java doesn't trust the RDS CA by default | `VERIFY_IDENTITY` with the RDS CA bundle in a trust store |
 | NVD database downloaded again after every rebuild (15 minutes on the first build) | Jenkins disk isn't persistent | Keep the Dependency-Check data on a persistent volume or a shared cache |
