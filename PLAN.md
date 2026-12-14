@@ -32,7 +32,7 @@ For every part: write in the README why it exists and one alternative I consider
 - [x] Build, unit tests, JaCoCo coverage (BANKAPPGA-63, PR #10)
 - [x] OWASP Dependency-Check and SonarQube quality gate (BANKAPPGA-44, PR #11)
 - [x] Trivy image scan (improvement), plus a Trivy secret scan (BANKAPPGA-44, PR #11)
-- [ ] Image pushed to Nexus; release ID + digest in `release.json`; release ID as image label
+- [x] Image pushed to Nexus; release ID + digest in `release.json`; release ID as image label (BANKAPPGA-56)
 - [ ] Path filter so only relevant changes trigger the pipeline
 - [ ] Screenshot one failed build per gate (Dependency-Check and Trivy done; SonarQube gate still to show)
 
@@ -40,11 +40,12 @@ For every part: write in the README why it exists and one alternative I consider
 - [x] Staging and prod Docker hosts with separate IAM roles (proved 11 Dec: stage denied the prod DB secret, and blocked from the prod DB)
 - [ ] Prod Auto Scaling group behind ALB (more than one host); new hosts start last-good on boot
 - [x] Ansible deploy by digest to stage, with health and database check (BANKAPPGA-14, 15; 11 Dec)
-- [ ] Deploy to prod; smoke test; last-good in SSM; Jenkins calls Ansible
-- [ ] Manual approval before prod
-- [ ] Automated rollback, including after a rebuild (keep last-good images safe)
+- [x] Deploy to prod; smoke test; last-good in SSM; Jenkins calls Ansible (BANKAPPGA-37, 46, PR #17)
+- [x] Manual approval before prod (BANKAPPGA-37)
+- [x] Automated rollback (BANKAPPGA-45, PR #17)
+- [ ] Rollback after a rebuild (keep last-good images safe; seed last-good on new hosts)
 - [ ] Actuator lockdown (`/actuator/metrics` needs login) and Swagger off in prod (Swagger done in BANKAPPGA-44; Actuator still to do, story 62)
-- [ ] Run A (good deploy) and Run B (broken deploy, auto rollback) evidence
+- [x] Run A (good deploy) and Run B (broken deploy, auto rollback) evidence (13 Dec)
 
 ## Sat: monitoring
 - [ ] New Relic dashboards
@@ -62,4 +63,6 @@ For every part: write in the README why it exists and one alternative I consider
 - **8 Dec 2026:** state bucket created and verified (PR #2, BANKAPPGA-3). Network built story by story (BANKAPPGA-4 to 10), one commit each; destroyed at end of day (68 resources).
 - **9 Dec 2026:** network rebuilt from code in 1m41s (68 resources), proving repeatability. PR #3 opened. README infrastructure section written. Admin IP had changed overnight: refreshed in `terraform.tfvars`.
 - **11 Dec 2026:** RDS MySQL for stage and prod from a reusable module, prod Multi-AZ, deletion protection; stage proved unable to read prod's secret or reach prod's DB (BANKAPPGA-53, PR #14). Secret scan made offline after a Maven Central rate limit failed two builds. First deploy: Ansible pulled release `1.0.0-20261211T225912Z-f43ca1e` by digest to stage, Flyway created the schema on MySQL, health and DB UP (BANKAPPGA-14, 15).
+- **12 Dec 2026:** Jenkins now deploys through Ansible via SSM Run Command, with smoke tests and automatic rollback (BANKAPPGA-45, 46, PR #17). Branch build: stage deployed, 8/8 smoke tests, prod stages skipped. Destroyed at end of day (128 resources).
+- **13 Dec 2026:** Run A: release `1.0.0-20261213T214950Z-d21f8bd` to stage, approved, same digest to both prod hosts one at a time (BANKAPPGA-37). Run B: a broken release (wrong port, demo branch) failed stage health and was rolled back in 26 s; prod untouched. Destroyed at end of day.
 - **10 Dec 2026:** SonarQube (PR #7) and Nexus (PR #8) built with hands-free setup. BankApp code and "build once" Dockerfile added (PR #9). Jenkins now clones the private repo with a read-only deploy key and runs the Jenkinsfile (BANKAPPGA-63, PR #10). Security gates added: secret scan, Dependency-Check, Trivy, with time-limited exceptions (BANKAPPGA-44, PR #11). The gates found real issues: Swagger UI's DOMPurify (CVSS 10; Swagger off in prod, exception EX-001 until 24 Dec) and 12 HIGH Alpine packages (fixed with `apk upgrade`). A demo branch with Text4Shell was blocked. `bankapp` job on `main` green.
