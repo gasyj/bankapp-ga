@@ -44,7 +44,7 @@ For every part: write in the README why it exists and one alternative I consider
 - [x] Manual approval before prod (BANKAPPGA-37)
 - [x] Automated rollback (BANKAPPGA-45, PR #17)
 - [ ] Rollback after a rebuild (keep last-good images safe; seed last-good on new hosts)
-- [ ] Actuator lockdown (`/actuator/metrics` needs login) and Swagger off in prod (Swagger done in BANKAPPGA-44; Actuator still to do, not in a story yet)
+- [ ] Actuator lockdown (`/actuator/metrics` needs login) and Swagger off in prod (Swagger done in BANKAPPGA-44; Actuator still to do, BANKAPPGA-48)
 - [x] Run A (good deploy) and Run B (broken deploy, auto rollback) evidence (13 Dec)
 
 ## Sat: monitoring
