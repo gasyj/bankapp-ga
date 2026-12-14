@@ -451,7 +451,7 @@ blocked by Dependency-Check; the `bankapp` job on `main` passes every stage.
 | No headroom in the vCPU quota (16 used of 16) | Free plan limit | Ask AWS for a quota increase, or smaller instances |
 | Exceptions approved by me (solo project) | No second person | A team lead or security reviewer approves the PR |
 | `apk upgrade` makes image builds less reproducible | Patches arrive between builds | Pin the base image by digest and update it with Renovate; every build is scanned anyway |
-| `management.endpoint.health.show-details: always` in prod | Copied from the team's config | `when-authorized` (story 62) |
+| `management.endpoint.health.show-details: always` in prod | Copied from the team's config | `when-authorized`, so details need a login (not in a story yet) |
 | Database backups kept 1 day | The free plan refuses more (`FreeTierRestrictionError`) | 7-35 days on a paid plan, plus snapshots copied to a separate backup account |
 | No final snapshot when a database is deleted | Rebuilt daily with no real data | `skip_final_snapshot = false` in real prod |
 | Apps connect as the admin user for now | The DB-users Lambda isn't built yet | Separate least-privilege users per app, created by the Lambda |

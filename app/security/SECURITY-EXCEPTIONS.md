@@ -49,4 +49,4 @@ When the problem is fixed, remove the entry from the scanner file and set the re
 
 | ID | CVE | Scanner | Package | Severity | Justification | Owner | Approver | Approved on | Expires on | Jira | Status |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| EX-001 | CVE-2026-144292 | Dependency-Check | DOMPurify 3.4.17, bundled in swagger-ui 5.36.0 (via SpringDoc) | Critical (10.0) | No fixed Swagger UI release yet (5.36.0 is the newest). Swagger UI and `/v3/api-docs` are turned off in the prod profile, so the vulnerable page is only served in dev. | Gaston | Gaston (solo project, via PR review) | 2026-12-10 | 2026-12-24 | BANKAPPGA-44, BANKAPPGA-62 | Open |
+| EX-001 | CVE-2026-144292 | Dependency-Check | DOMPurify 3.4.17, bundled in swagger-ui 5.36.0 (via SpringDoc) | Critical (10.0) | No fixed Swagger UI release yet (5.36.0 is the newest). Swagger UI and `/v3/api-docs` are turned off in the prod profile, so the vulnerable page is only served in dev. | Gaston | Gaston (solo project, via PR review) | 2026-12-10 | 2026-12-24 | BANKAPPGA-44 | Open |
