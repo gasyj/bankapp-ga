@@ -1,6 +1,6 @@
 # Build Plan: Individual End-to-End BankApp Project
 
-One week, my own private repo and AWS account. Details are in [PROJECT-SUMMARY.md](PROJECT-SUMMARY.md).
+One week, my own private repo and AWS account. The brief is in [docs/BankApp DevSecOps project onboarding summary.pdf](docs/BankApp%20DevSecOps%20project%20onboarding%20summary.pdf).
 For every part: write in the README why it exists and one alternative I considered.
 
 ## Day 0: decisions to confirm first
@@ -59,7 +59,7 @@ For every part: write in the README why it exists and one alternative I consider
 
 ## Progress notes
 
-<!-- Claude adds dated notes here as tasks are completed. -->
+<!-- Dated notes as tasks are completed. -->
 - **7 Dec 2026:** repo created and pushed; architecture diagram drafted (PR #1, BANKAPPGA-1).
 - **8 Dec 2026:** state bucket created and verified (PR #2, BANKAPPGA-3). Network built story by story (BANKAPPGA-4 to 10), one commit each; destroyed at end of day (68 resources).
 - **9 Dec 2026:** network rebuilt from code in 1m41s (68 resources), proving repeatability. PR #3 opened. README infrastructure section written. Admin IP had changed overnight: refreshed in `terraform.tfvars`.

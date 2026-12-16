@@ -49,5 +49,7 @@ dependency-check-report.*
 Thumbs.db
 desktop.ini
 
-# --- Claude Code local settings ---
+# --- Claude Code local settings and notes (kept on my laptop only) ---
 .claude/settings.local.json
+CLAUDE.md
+PROJECT-SUMMARY.md
